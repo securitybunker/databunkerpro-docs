@@ -69,6 +69,10 @@ Session data, including PII such as email addresses, IP addresses, and browser d
 
 We have introduced a specialized secure API to control and limit bulk data exports. Learn more <a href="/pro/concepts/select-security">here</a>.
 
+### Personal data in LLM prompts
+
+Text sent to a hosted model, and the logs and traces around it, leaves your infrastructure. Databunker Pro can keep personal data out of it: the values in a prompt are replaced with short placeholders such as `[PERSON_1]`, each value is stored as an encrypted token, and the real values are restored only in the model's answer. The model provider never receives them. See [Tokenize LLM prompts](/pro/howtos/tokenize-llm-prompts).
+
 ### Wrapping keys and Shamir key shares
 
 Databunker Pro uses a **master key** to encrypt all records. The master key is never exposed — not to users, not to administrators, and not through any API. It is itself encrypted by a **wrapping key**, which is the only key you handle.
