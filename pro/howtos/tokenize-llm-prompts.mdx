@@ -1,457 +1,216 @@
 ---
 title: Tokenize PII before it reaches an LLM
 sidebarTitle: Tokenize LLM prompts
-description: Replace personal data in a prompt with Databunker Pro tokens before calling a model, then restore the real values in the response.
+description: Mask personal data in a conversation with short placeholders before calling a model, keep the real values in Databunker Pro, and restore them in the reply.
 ---
 
 A prompt sent to a hosted model leaves your infrastructure. So does the retrieved context behind it, the tool output the agent reads back, and the trace your observability stack keeps. Anything personal in that text is now held by a third party, on their retention schedule, in logs you do not control.
 
-Tokenization removes the personal data before the call and puts it back afterwards. The model reasons over placeholders; the plaintext never leaves the vault.
+Masking removes the personal data before the call and puts it back afterwards. The model reasons over placeholders; the real values are stored in Databunker Pro and nowhere else.
 
 ## What it looks like
 
-Say your application builds this prompt:
+A user writes:
 
 ```
-Draft a reply to the customer at sarah.chen@example.com about the disputed
-$420 charge on card 4532015112830366. Their phone on file is +1 415-555-0142
-and their SSN is 123-45-6789.
+Please call Kim Minsu on 010-1234-5678 and email kim.minsu@example.com about order 4471.
 ```
 
-Four pieces of personal data, all of which would be handed to the model provider as written. This is what reaches the model instead:
+The model receives:
 
 ```
-Draft a reply to the customer at [EMAIL:cfd20fe2-8872-d109-780b-5bcadb96ebd0]
-about the disputed $420 charge on card [CARD:600c5f6d-a18d-1f01-da05-4a5c3ee5ac24].
-Their phone on file is [PHONE:dce7e4f4-4aeb-231c-daaf-2efd7bd2ae71] and their
-SSN is [SSN:b6c14fa6-715f-ee1d-aede-9dad4059da03].
+Please call [PERSON_1] on [PHONE_1] and email [EMAIL_1] about order 4471.
 ```
 
-The task survives the substitution. The model can still see that there is an email address, a card, a phone number and a national ID, and which is which — everything it needs to draft the reply, and none of the values. So it answers in the same terms:
+It still knows there is a person, a phone number and an email, and which is which. It answers in the same terms:
 
 ```
-I've emailed [EMAIL:cfd20fe2-8872-d109-780b-5bcadb96ebd0] to confirm, and the
-$420 charge on card [CARD:600c5f6d-a18d-1f01-da05-4a5c3ee5ac24] will be reversed
-within 3 business days.
+I'll call [PERSON_1] on [PHONE_1] today and send a confirmation to [EMAIL_1].
 ```
 
-Your application swaps the real values back before that answer goes anywhere:
+Your application puts the real values back before the answer goes anywhere:
 
 ```
-I've emailed sarah.chen@example.com to confirm, and the $420 charge on card
-4532015112830366 will be reversed within 3 business days.
+I'll call Kim Minsu on 010-1234-5678 today and send a confirmation to kim.minsu@example.com.
 ```
 
-The customer gets a correct, personalized reply. The model provider never held a single personal value.
+On the next turn, "Kim Minsu" is `[PERSON_1]` again, even if the turn is handled by another server after a restart.
+
+## Why `[PERSON_1]` and not `[PERSON:<uuid>]`
+
+The obvious design is to put the Databunker token straight into the prompt: `[PERSON:7f3a2c1e-8872-d109-780b-5bcadb96ebd0]`. The placeholder then carries its own identity, and any process with vault access can resolve it without keeping state. It works, but it is the wrong thing to send to a model:
+
+| | `[PERSON:7f3a2c1e-8872-…]` | `[PERSON_1]` |
+| --- | --- | --- |
+| Size | A 36-character random string, many model tokens per placeholder, paid on every turn | About four model tokens |
+| Copying | The model has to reproduce 32 random hex digits exactly. A single wrong digit and the value is not restored | Short and easy to copy |
+| Reasoning | Two people are two random strings | `[PERSON_1]` and `[PERSON_2]` are plainly two people |
+| Linkability | With `unique: true` the same person has the same token in every conversation, so the provider can link them across sessions and customers | Numbers are per conversation: `[PERSON_1]` means nothing outside it |
+
+The price of short placeholders is state: something has to remember that `[PERSON_1]` in this conversation is token `7f3a2c1e-…`. That is a small per-session **index file**, which this guide also keeps in Databunker Pro. It holds placeholders and token UUIDs, no personal data.
 
 ## How it works
 
+Two pieces do the work:
+
+- **[newmean-pii](https://github.com/newmean-ai/pii)** (Apache-2.0) finds personal data with an on-device model in 54 languages, names and addresses included, and replaces it with numbered placeholders. Its **vault** remembers which placeholder stands for which value, in memory.
+- **Databunker Pro** stores that vault: every value becomes a token, and each session gets an index file that maps its placeholders to those tokens.
+
+The glue is under 250 lines of Python in **[databunkerpro-llm-poc](https://github.com/securitybunker/databunkerpro-llm-poc)** (MIT). No changes to newmean-pii or Databunker Pro are needed.
+
 ```
-prompt ──▶ find PII ──▶ TokenCreateBulk ──▶ prompt with tokens ──▶ model
-                                                                     │
- answer ◀── BulkListTokens ◀── reply with tokens ◀───────────────────┘
+                      ┌──────────────────── your app ────────────────────┐
+ "Call Kim Minsu"  ─► │ ① load    index file → tokens → values → vault    │
+                      │ ② mask    newmean-pii: "Call [PERSON_1]"  ────────┼──► LLM provider
+                      │ ④ restore "I called [PERSON_1]" → "...Kim Minsu"  │◄── ③ answer
+                      │ ⑤ save    new values → tokens; write index file   │
+                      └───────────────┬───────────────────────────────────┘
+                                      │
+                      ┌──────── Databunker Pro ─────────────────────────────┐
+                      │ tokens      7f3a2c1e-… → "Kim Minsu"  (encrypted)   │
+                      │             91bc44d0-… → "010-1234-5678"            │
+                      │ index file  vault-<app>-<sha256(session)>.json      │
+                      │             [PERSON_1] → 7f3a2c1e-…  (no PII)       │
+                      └─────────────────────────────────────────────────────┘
 ```
 
-Each placeholder is a label and a token: the label says what kind of value it stands for, the token is a UUID the vault can resolve back to the original. The rest of this guide builds that in four steps.
+1. **Load.** Read the session's index file and resolve all its tokens in one call (`BulkListUnlock` + `BulkListTokens`). Rebuild the vault: `[PERSON_1]` is "Kim Minsu" again. A new session starts with an empty vault.
+2. **Mask.** newmean-pii masks the new message. Known values keep their placeholders, new values get the next number.
+3. **Call the model** with the masked text.
+4. **Restore** the real values in the answer from the vault.
+5. **Save.** Send only the values this session has not tokenized yet to `TokenCreateBulk`, then write the new index file.
 
-This guide uses [demo mode](/pro/get-started/quickstart) — one `docker run`, root token `DEMO` — so every call below is runnable as written.
+The session files belong to one service user per application, created on first use. Files need an owner in Databunker Pro.
+
+## The code
 
 ```bash
 docker run -p 3000:3000 -d --rm --name databunkerpro securitybunker/databunkerpro demo
+git clone https://github.com/securitybunker/databunkerpro-llm-poc
+cd databunkerpro-llm-poc/python && pip install -e ".[example]"
 ```
+
+One conversation turn:
+
+```python
+from newmean_pii import create_redactor
+from databunker_vault import DatabunkerClient, DatabunkerVaultStore
+
+client = DatabunkerClient()              # DATABUNKER_URL, DATABUNKER_TOKEN
+redactor = create_redactor()
+
+store = DatabunkerVaultStore(client, session_id="chat-42", app="support-bot")
+vault = store.load()                                   # ① this session's vault, or an empty one
+masked = redactor.redact(user_text, vault=vault).text  # ② send `masked` to the LLM
+answer = vault.restore(llm_answer)                     # ④ show `answer` to the user
+store.save(vault)                                      # ⑤ tokenize new values, write the index file
+```
+
+`save()` tokenizes with one call:
+
+```json
+{
+  "records": [
+    { "tokentype": "string", "record": "Kim Minsu" },
+    { "tokentype": "string", "record": "010-1234-5678" }
+  ],
+  "unique": true,
+  "slidingtime": "30d"
+}
+```
+
+and writes the index file with `FileCreate`:
+
+```json
+{
+  "format": 2,
+  "newmean": "1.7.2",
+  "session": "<sha256 of the session id>",
+  "entries": [
+    { "tag": "[PERSON_1]", "label": "PERSON", "token": "7f3a2c1e-8872-d109-780b-5bcadb96ebd0" },
+    { "tag": "[PHONE_1]",  "label": "PHONE",  "token": "91bc44d0-4aeb-231c-daaf-2efd7bd2ae71" }
+  ],
+  "counters": { "PERSON": 1, "PHONE": 1 },
+  "local": []
+}
+```
+
+Tell the model what the placeholders are, so it copies them instead of inventing values:
+
+```python
+SYSTEM = ("Text in square brackets with a label and a number, such as [PERSON_n], stands for a value "
+          "hidden from you. Copy it exactly as written, brackets included, wherever you refer to it.")
+```
+
+## What each stage looks like
+
+`examples/pipeline.py` runs two turns of one session and prints every stage. This is its output from a [GitHub Actions run](https://github.com/securitybunker/databunkerpro-llm-poc/actions/runs/46180655946), shortened. CI has no API key, so the model's answer is emulated: it repeats the placeholders it received.
+
+```
+TURN 1
+──── 1. original text ──────────────────────────────────────────────────────
+Please call Kim Minsu on 010-1234-5678 and email kim.minsu@example.com about order 4471.
+
+──── 2. PII detected ───────────────────────────────────────────────────────
+  PERSON   'Kim Minsu'                → [PERSON_1]
+  PHONE    '010-1234-5678'            → [PHONE_1]
+  EMAIL    'kim.minsu@example.com'    → [EMAIL_1]
+
+──── 3. masked text sent to the LLM ────────────────────────────────────────
+Please call [PERSON_1] on [PHONE_1] and email [EMAIL_1] about order 4471.
+
+──── 4. LLM answer (emulated, no model called) ─────────────────────────────
+  raw      : Noted, I'll follow up with [PERSON_1], [PHONE_1], [EMAIL_1].
+  restored : Noted, I'll follow up with Kim Minsu, 010-1234-5678, kim.minsu@example.com.
+
+──── 6. tokens in Databunker ───────────────────────────────────────────────
+  [PERSON_1]   a6547088-f09b-b107-11a2-2306da285f3a  'Kim Minsu'  ← existed before this run (shared token)
+               sliding 30 days, created 2026-11-28 19:20:52, last used 2026-11-28 19:21:03
+  [PHONE_1]    b6a1423d-756b-6aaf-2e38-7db0e8db0308  '010-1234-5678'  ← existed before this run (shared token)
+               sliding 30 days, created 2026-11-28 19:20:52, last used 2026-11-28 19:21:03
+  [EMAIL_1]    63b79b84-06b2-7af1-7e1f-e073cc564105  'kim.minsu@example.com'
+               sliding 30 days, created 2026-11-28 19:21:03, last used 2026-11-28 19:21:03
+
+TURN 2
+──── 2. PII detected ───────────────────────────────────────────────────────
+  PERSON   "Kim Minsu's"              → [PERSON_2]
+  PERSON   'Sarah Chen'               → [PERSON_3]
+  EMAIL    'sarah.chen@example.com'   → [EMAIL_2]
+
+──── 3. masked text sent to the LLM ────────────────────────────────────────
+Also send the invoice to [PERSON_2] colleague [PERSON_3] at [EMAIL_2].
+```
+
+Three things to read from it:
+
+- **Shared tokens.** "Kim Minsu" and the phone number were tokenized a few seconds earlier by the test suite, in another session. `unique: true` returned the existing tokens and restarted their expiry instead of storing the values twice.
+- **Numbers carry over.** Turn 2 continues at `[PERSON_2]` and `[EMAIL_2]` because the vault was loaded back from the index file.
+- **Detection is not perfect.** "Kim Minsu's" was detected with the possessive, so it became a new value, `[PERSON_2]`, instead of reusing `[PERSON_1]`. The model still sees no personal data, but it no longer knows the two are the same person.
+
+## Expiration and shared values
+
+Tokens and index files both use a **sliding** expiry (`slidingtime`, `30d` by default):
+
+- A token's window restarts whenever a session loads it, and whenever `TokenCreateBulk` receives its value again. A value lives as long as some conversation uses it, and expires about 30 days after the last use.
+- Each save writes a new index file, so a session's window restarts on every turn that changes it.
+- When a token has expired, its placeholder is dropped from the vault. The session's counters are kept, so `[PERSON_1]` is never given to a different value later.
+
+`unique: true` keeps one token per value. "Kim Minsu" can be `[PERSON_1]` in one session and `[PERSON_3]` in another, and both index files point at the same token. That means one licensed record instead of one per session, and either session extends the token's life. Deleting a session removes only its index file, never the tokens, because another session may still hold them.
 
 <Tip>
-If the personal data reaches the prompt from your own database rather than from free text, you can skip detection altogether: tokenize at ingest and store the token in place of the value, the pattern in [Store user fields](/pro/howtos/store-user-fields). Prompts built from those rows are tokenized before they are assembled.
+If the personal data reaches the prompt from your own database rather than from free text, you can skip detection: store the user in Databunker Pro and keep the user token in place of the profile, as in [Store user fields](/pro/howtos/store-user-fields).
 </Tip>
-
-## Step 1: Find the personal data
-
-Regular expressions handle values with a fixed shape. Order them most specific first, and discard any match that overlaps a span already taken, or a loose pattern will claim a span a precise one should own.
-
-```python
-import re
-
-DETECTORS = [
-    ("EMAIL", re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")),
-    ("SSN",   re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
-    ("CARD",  re.compile(r"\b(?:\d[ -]?){12,18}\d\b")),
-    ("PHONE", re.compile(r"\+?\d[\d\s().-]{7,}\d")),
-]
-
-def find_pii(text):
-    spans = []
-    for label, rx in DETECTORS:
-        for m in rx.finditer(text):
-            if not any(m.start() < e and s < m.end() for s, e, _, _ in spans):
-                spans.append((m.start(), m.end(), label, m.group()))
-    return sorted(spans)
-```
-
-Put `SSN` after `PHONE` in that list and `123-45-6789` is tokenized as a phone number — the digit pattern matches it too, and whichever runs first wins.
-
-<Warning>
-Patterns only find values with a fixed shape. Names, street addresses, employers, and diagnoses are missed entirely. They also produce false positives: the `PHONE` pattern above matches the bare date `2026-08-23`, which then becomes an opaque token the model cannot reason about.
-
-For free text that may carry values without a fixed shape, run a named-entity recognition model such as [Microsoft Presidio](https://microsoft.github.io/presidio/) and treat these regexes as a backstop. Detection quality, not the vault, sets the ceiling on what this pattern protects.
-</Warning>
-
-## Step 2: Tokenize the values
-
-How a value becomes a placeholder depends on where it came from: discovered in free text, or already held as a user record. Pick the tab that matches your prompt — the two take different calls.
-
-The Python snippets throughout use one small HTTP helper:
-
-```python
-import json, os, re, urllib.request
-
-BUNKER = os.environ.get("DATABUNKER_URL", "http://localhost:3000/v2")
-BUNKER_TOKEN = os.environ.get("DATABUNKER_TOKEN", "DEMO")
-
-def bunker(op, body):
-    req = urllib.request.Request(
-        f"{BUNKER}/{op}", data=json.dumps(body).encode(),
-        headers={"X-Bunker-Token": BUNKER_TOKEN, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req) as r:
-        return json.load(r)
-```
-
-<Tabs>
-<Tab title="Found in free text">
-
-The values come from `find_pii` above, so each label is whatever the matching pattern was named.
-
-```bash
-curl -X POST http://localhost:3000/v2/TokenCreateBulk \
-  -H "X-Bunker-Token: DEMO" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "records": [
-      { "tokentype": "string",     "record": "sarah.chen@example.com" },
-      { "tokentype": "string",     "record": "+1 415-555-0142" },
-      { "tokentype": "creditcard", "record": "4532015112830366" },
-      { "tokentype": "string",     "record": "123-45-6789" }
-    ],
-    "unique": true,
-    "finaltime": "24h"
-  }'
-```
-
-```json
-{
-  "status": "ok",
-  "created": [
-    { "record": "sarah.chen@example.com", "tokentype": "text", "tokenbase": "",
-      "tokenuuid": "cfd20fe2-8872-d109-780b-5bcadb96ebd0" },
-    { "record": "+1 415-555-0142", "tokentype": "text", "tokenbase": "",
-      "tokenuuid": "dce7e4f4-4aeb-231c-daaf-2efd7bd2ae71" },
-    { "record": "4532015112830366", "tokentype": "creditcard", "tokenbase": "6372210073800049",
-      "tokenuuid": "600c5f6d-a18d-1f01-da05-4a5c3ee5ac24" },
-    { "record": "123-45-6789", "tokentype": "text", "tokenbase": "",
-      "tokenuuid": "b6c14fa6-715f-ee1d-aede-9dad4059da03" }
-  ],
-  "num": 4,
-  "summary": { "created": 4, "duplicates": 0, "errors": 0, "total": 4 }
-}
-```
-
-Each row echoes the `record` it came from, which is what lets you map tokens back onto the spans you found. `string` is stored under its canonical name `text`, and only `creditcard` carries a `tokenbase`.
-
-Which gives the placeholders the prompt is built from:
-
-```
-[EMAIL:cfd20fe2-8872-d109-780b-5bcadb96ebd0]
-[PHONE:dce7e4f4-4aeb-231c-daaf-2efd7bd2ae71]
-[CARD:600c5f6d-a18d-1f01-da05-4a5c3ee5ac24]
-[SSN:b6c14fa6-715f-ee1d-aede-9dad4059da03]
-```
-
-Two parameters matter here:
-
-- **`unique: true`** returns the *same* token for a value already in the vault, so an email keeps one identity across every turn of a conversation and across restarts. Without it each call mints a new token and the model sees the same person as a different one each time. Send a value again and it comes back under `duplicates`, carrying the original token:
-
-  ```json
-  { "created": null,
-    "duplicates": [ { "record": "sarah.chen@example.com", "tokentype": "text", "tokenbase": "",
-        "tokenuuid": "cfd20fe2-8872-d109-780b-5bcadb96ebd0" } ],
-    "summary": { "created": 0, "duplicates": 1, "errors": 0, "total": 1 } }
-  ```
-
-- **`finaltime`** expires the token without a cleanup call. A prompt token rarely needs to outlive the conversation — see [Retention](#retention) below.
-
-</Tab>
-<Tab title="The user profile is known">
-
-**Do not tokenize a second time.** If the person is already a user record, the profile is encrypted in the vault and the user token already stands in for it. Minting per-field tokens on top would store a second copy of the same data and bill a licensed record for every field.
-
-Create the user once, at signup or migration — not per prompt:
-
-```bash
-curl -X POST http://localhost:3000/v2/UserCreate \
-  -H "X-Bunker-Token: DEMO" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "profile": {
-      "name": "Sarah Chen",
-      "email": "sarah.chen@example.com",
-      "phone": "+1 415-555-0142",
-      "address": "1 Market Street, San Francisco, CA"
-    }
-  }'
-```
-
-```json
-{ "status": "ok", "token": "cba3da40-cab0-fc94-a020-8bab3eaaa7c9" }
-```
-
-That token is what your own database stores in place of the profile. The whole record — four fields here, and any you add later — is **one** licensed record.
-
-Now the prompt writes itself, because a field is fully identified by *which user* and *which field*. Use the user token as the UUID and the field name as the label:
-
-```python
-USER_FIELDS = ("NAME", "EMAIL", "PHONE", "ADDRESS")
-
-def profile_placeholders(user_token, fields=USER_FIELDS):
-    return {f: f"[{f}:{user_token}]" for f in fields}
-```
-
-```python
-ph = profile_placeholders("cba3da40-cab0-fc94-a020-8bab3eaaa7c9")
-
-profile_prompt = (
-    f"Draft a reply to {ph['NAME']} at {ph['EMAIL']} about the disputed "
-    f"$420 charge, and confirm the address on file is {ph['ADDRESS']}.")
-```
-
-```
-Draft a reply to [NAME:cba3da40-cab0-fc94-a020-8bab3eaaa7c9] at
-[EMAIL:cba3da40-cab0-fc94-a020-8bab3eaaa7c9] about the disputed $420 charge, and
-confirm the address on file is [ADDRESS:cba3da40-cab0-fc94-a020-8bab3eaaa7c9].
-```
-
-No `TokenCreateBulk` call, no extra records, and no plaintext in your process — you never had to read the profile to build the prompt. The address and name are covered as reliably as the email, which is the one thing pattern matching cannot promise.
-
-<Warning>
-Every placeholder for one user carries the same UUID, so the label is what selects the field — it is load-bearing here, not a hint. The reverse map must be keyed on the pair, which is what `detokenize` in [Step 4](#step-4-detokenize-the-reply) does.
-
-It also means one stable identifier per user appears in every prompt about them. That is the same linkability trade-off as `unique: true`; if it matters, mint a short-lived `TokenCreate` token per conversation instead.
-</Warning>
-
-</Tab>
-</Tabs>
-
-Either way the prompt ends up carrying `[LABEL:uuid]` in place of every value. The label is what lets the model reason — it can write an email address into a sentence about sending mail without ever seeing one. The UUID is what makes detokenization stateless: the placeholder carries its own identity, so any process holding vault access can resolve it later, with nothing kept on the side in between.
-
-## Step 3: Build the prompt and call the model
-
-Substitute back-to-front so earlier replacements do not shift the offsets of later spans.
-
-```python
-def tokenize(text, ttl="24h"):
-    spans = find_pii(text)
-    if not spans:
-        return text
-    records = [{"tokentype": "creditcard" if label == "CARD" else "string", "record": value}
-               for _, _, label, value in spans]
-    resp = bunker("TokenCreateBulk",
-                  {"records": records, "unique": True, "finaltime": ttl})
-    minted = {r["record"]: r["tokenuuid"]
-              for r in (resp.get("created") or []) + (resp.get("duplicates") or [])}
-    for start, end, label, value in reversed(spans):
-        text = text[:start] + f"[{label}:{minted[value]}]" + text[end:]
-    return text
-```
-
-Tell the model what the placeholders are, so it carries them through instead of inventing values:
-
-```python
-import anthropic
-
-SYSTEM = """Text in square brackets such as [EMAIL:<uuid>] is a placeholder for
-redacted personal data. Treat each one as an opaque identifier for a real value
-of that type. Copy any placeholder you need to reference exactly as written.
-Never invent, complete, or alter a placeholder."""
-
-client = anthropic.Anthropic()
-
-def ask(prompt):
-    response = client.messages.create(
-        model="claude-opus-5",
-        max_tokens=16000,
-        system=SYSTEM,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return "".join(b.text for b in response.content if b.type == "text")
-```
-
-## Step 4: Detokenize the reply
-
-The model's reply comes back carrying the same placeholders. Resolving them is one regex pass plus a source of plaintext — and the source is whichever tab you took in [Step 2](#step-2-tokenize-the-values).
-
-```python
-PLACEHOLDER = re.compile(r"\[([A-Z]+):([0-9a-fA-F-]{36})\]")
-```
-
-<Tabs>
-<Tab title="Resolve through the vault">
-
-Bulk detokenization returns plaintext, so it takes a short-lived unlock UUID as a second authorization step: call `BulkListUnlock`, then pass the `unlockuuid` to `BulkListTokens`.
-
-```bash
-curl -X POST http://localhost:3000/v2/BulkListUnlock \
-  -H "X-Bunker-Token: DEMO"
-# -> { "status": "ok", "unlockuuid": "29ffb00c-2585-7ed2-0278-14bcbb884471" }
-
-curl -X POST http://localhost:3000/v2/BulkListTokens \
-  -H "X-Bunker-Token: DEMO" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "unlockuuid": "29ffb00c-2585-7ed2-0278-14bcbb884471",
-    "tokens": ["cfd20fe2-8872-d109-780b-5bcadb96ebd0",
-               "600c5f6d-a18d-1f01-da05-4a5c3ee5ac24"]
-  }'
-```
-
-```json
-{
-  "status": "ok",
-  "total": 2,
-  "rows": [
-    { "tokenuuid": "cfd20fe2-8872-d109-780b-5bcadb96ebd0",
-      "record": "sarah.chen@example.com", "tokentype": "text",
-      "creationtime": 1787490564, "finaltime": 1787576964, "slidingtime": 0 },
-    { "tokenuuid": "600c5f6d-a18d-1f01-da05-4a5c3ee5ac24",
-      "tokenbase": "6372210073800049", "record": "4532015112830366",
-      "tokentype": "creditcard", "creationtime": 1787490564,
-      "finaltime": 1787576964, "slidingtime": 0 }
-  ]
-}
-```
-
-An `unlockuuid` is good for one bulk session — fetch a fresh one each time rather than caching it.
-
-In Python, collect the distinct UUIDs the model echoed back and resolve them in one call:
-
-```python
-def detokenize(text, known=None):
-    known = known or {}                                  # {(label, uuid): plaintext}
-    need = {u for l, u in PLACEHOLDER.findall(text) if (l, u) not in known}
-    vault = {}
-    if need:
-        unlock = bunker("BulkListUnlock", {})["unlockuuid"]
-        rows = bunker("BulkListTokens",
-                      {"unlockuuid": unlock, "tokens": list(need)})["rows"]
-        vault = {r["tokenuuid"]: r["record"] for r in rows}
-
-    def resolve(m):
-        label, uuid = m.group(1), m.group(2)
-        if (label, uuid) in known:
-            return known[(label, uuid)]
-        return vault.get(uuid, m.group(0))
-
-    return PLACEHOLDER.sub(resolve, text)
-```
-
-```python
-answer = detokenize(reply)
-```
-
-This is the general case: it resolves any token, including ones minted in an earlier turn or by another service.
-
-</Tab>
-<Tab title="Resolve from a prefetched profile">
-
-If the placeholders came from a user record, they all carry the same user token, and one `UserGet` covers every one of them — no `BulkListUnlock`, no bulk-export privilege.
-
-```bash
-curl -X POST http://localhost:3000/v2/UserGet \
-  -H "X-Bunker-Token: DEMO" \
-  -H "Content-Type: application/json" \
-  -d '{"mode":"token","identity":"cba3da40-cab0-fc94-a020-8bab3eaaa7c9"}'
-```
-
-```json
-{
-  "status": "ok",
-  "token": "cba3da40-cab0-fc94-a020-8bab3eaaa7c9",
-  "profile": {
-    "name": "Sarah Chen",
-    "email": "sarah.chen@example.com",
-    "phone": "+1 415-555-0142",
-    "address": "1 Market Street, San Francisco, CA"
-  },
-  "version": 1
-}
-```
-
-Key the map on the `(label, uuid)` pair, since the UUID alone does not say which field:
-
-```python
-def profile_map(user_token, fields=USER_FIELDS):
-    profile = bunker("UserGet", {"mode": "token", "identity": user_token})["profile"]
-    return {(f, user_token): profile[f.lower()]
-            for f in fields if f.lower() in profile}
-```
-
-Pass it as `known` and those placeholders resolve locally:
-
-```python
-answer = detokenize(reply, profile_map("cba3da40-cab0-fc94-a020-8bab3eaaa7c9"))
-```
-
-Anything the model echoed that is *not* in that profile — a token from free text, or one carried over from an earlier turn — still falls through to `BulkListTokens`, for exactly those tokens and no more.
-
-<Note>
-A profile fetched this way is one `UserGet` against a record you are already entitled to read, rather than a bulk detokenization. Scope that entitlement with an [access-control policy](/pro/administration/access-control) so the component resolving replies can read the users it serves and no others.
-</Note>
-
-</Tab>
-</Tabs>
-
-A placeholder neither source recognizes — one the model hallucinated, or one that has expired — is left in place by the `vault.get(uuid, m.group(0))` fallback. It fails closed: an unresolvable token is never silently replaced with the wrong value.
-
-## The complete round trip
-
-The four steps compose into the exchange shown at the [top of this page](#what-it-looks-like):
-
-```python
-prompt = ("Draft a reply to the customer at sarah.chen@example.com about the "
-          "disputed $420 charge on card 4532015112830366. Their phone on file "
-          "is +1 415-555-0142 and their SSN is 123-45-6789.")
-
-safe = tokenize(prompt)
-reply = ask(safe)
-print(detokenize(reply))
-```
-
-`tokenize` finds the four values and swaps in placeholders, `ask` sends a prompt carrying no personal data, and `detokenize` restores the values in the answer. Nothing personal is written to your logs, your traces, or the provider's.
-
-## Retention
-
-Give prompt tokens an expiry. A token minted for a conversation rarely needs to outlive it, and expiry means a retention limit does not depend on your bookkeeping being correct:
-
-```bash
-curl -X POST http://localhost:3000/v2/TokenCreate \
-  -H "X-Bunker-Token: DEMO" \
-  -H "Content-Type: application/json" \
-  -d '{"tokentype":"string","record":"sarah.chen@example.com","unique":true,"finaltime":"24h"}'
-```
-
-After `finaltime` elapses the token reports `token expired` and stops resolving, with no cleanup call from you. `slidingtime` restarts the window on every access instead, which suits a long-running conversation. To remove a token early, use `TokenDelete` for one or `BulkDeleteTokens` — which takes the same `unlockuuid` as `BulkListTokens` — for many.
-
-<Note>
-Because `unique: true` returns an existing token, a value already in the vault keeps the expiry it was created with. The `finaltime` you send on a repeat call does not extend it.
-</Note>
 
 ## What this does not protect
 
-Tokenization narrows the blast radius. It does not make the problem go away, and a security reviewer will ask about each of these.
+Masking narrows the blast radius. It does not make the problem go away, and a security reviewer will ask about each of these.
 
-- **Tokenized data is still personal data.** This is pseudonymization, not anonymization. Under GDPR the tokenized prompt remains in scope, because you hold the key that reverses it. It reduces exposure to the model provider; it does not take the workload out of scope.
-- **Detection sets the ceiling.** Everything the patterns miss is sent in the clear. Names, employers, and locations need NER, and NER is not perfect either.
-- **Context can re-identify.** "The patient in room 4 admitted Tuesday" identifies someone with no tokenizable field present. `unique: true` makes it worse in one specific way: equal values produce equal tokens, so anyone holding two prompts can tell they concern the same person without resolving anything. That is the price of cross-turn consistency — see [why shared records, not long-lived tokens](/pro/concepts/shared-records).
-- **The model cannot use what it cannot see.** It cannot validate an address, sort by surname, or judge whether an email looks like a throwaway domain. If the task genuinely needs the value, tokenizing that field breaks the task.
-- **Detokenization is a privilege boundary.** Whatever resolves the reply holds a credential that turns tokens back into plaintext. Scope it with an [access-control policy](/pro/administration/access-control) rather than using the root token, and keep the detokenizing step out of any component that forwards text onward.
-- **The audit trail records the call, not the token.** `TokenGet`, `BulkListUnlock`, and `BulkListTokens` each write an audit event with the caller identity, tenant, timestamp, and status — enough to show who detokenized and when, but not which values they resolved.
+- **Masked data is still personal data.** This is pseudonymization, not anonymization. Under GDPR the masked prompt remains in scope, because you hold the key that reverses it.
+- **Detection sets the ceiling.** Whatever newmean-pii does not find reaches the model as written.
+- **Context can re-identify.** "The patient in room 4 admitted Tuesday" identifies someone with no maskable value present.
+- **The model cannot use what it cannot see.** It cannot validate an address or sort by surname. If the task needs the value, masking that value breaks the task.
+- **Restoring is a privilege boundary.** Loading a vault needs bulk-read access (`BulkListUnlock` + `BulkListTokens`). Scope that credential with an [access-control policy](/pro/administration/access-control) rather than using the root token.
+- **Erasure by person takes a lookup.** Tokens are not linked to the person they describe. A "forget me" request has to find that person's tokens (a unique `TokenCreateBulk` of the value returns its UUID) and `TokenDelete` them.
 
 ## Why not just build the token store?
 
@@ -499,7 +258,10 @@ So the question is not whether you can build it. It is whether the table that re
 
 ## Related
 
-- [Store user fields](/pro/howtos/store-user-fields) — whole-profile records versus per-field tokens
-- [Format-preserving tokenization](/pro/concepts/tokenization) — token types, expiry, bulk operations
-- [Access control](/pro/administration/access-control) — scoping who may detokenize
-- [Licensing and limits](/pro/get-started/licensing#what-counts-as-a-record) — what counts as a record
+- [databunkerpro-llm-poc](https://github.com/securitybunker/databunkerpro-llm-poc): the code, tests and pipeline demo from this guide
+- [newmean-pii](https://github.com/newmean-ai/pii): PII detection and the vault
+- [Store user fields](/pro/howtos/store-user-fields): whole-profile records versus per-field tokens
+- [Format-preserving tokenization](/pro/concepts/tokenization): token types, expiry, bulk operations
+- [File vault](/pro/concepts/file-vault): where the index files are stored
+- [Access control](/pro/administration/access-control): scoping who may detokenize
+- [Licensing and limits](/pro/get-started/licensing#what-counts-as-a-record): what counts as a record
