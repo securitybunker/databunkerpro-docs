@@ -13,7 +13,7 @@ Masking removes the personal data before the call and puts it back afterwards. T
 A user writes:
 
 ```
-Please call Kim Minsu on 010-1234-5678 and email kim.minsu@example.com
+Please call Alex Parker on +1 415 555 0134 and email alex@example.com
 about order 4471.
 ```
 
@@ -32,10 +32,10 @@ I'll call [PERSON_1] on [PHONE_1] today and send a confirmation to [EMAIL_1].
 Your application puts the real values back before the answer goes anywhere:
 
 ```
-I'll call Kim Minsu on 010-1234-5678 today and send a confirmation to kim.minsu@example.com.
+I'll call Alex Parker on +1 415 555 0134 today and send a confirmation to alex@example.com.
 ```
 
-On the next turn, "Kim Minsu" is `[PERSON_1]` again, even if the turn is handled by another server after a restart.
+On the next turn, "Alex Parker" is `[PERSON_1]` again, even if the turn is handled by another server after a restart.
 
 ## Why `[PERSON_1]` and not `[PERSON:<uuid>]`
 
@@ -60,22 +60,22 @@ Two pieces do the work:
 The glue is under 250 lines of Python in **[databunkerpro-llm-poc](https://github.com/securitybunker/databunkerpro-llm-poc)** (MIT). No changes to newmean-pii or Databunker Pro are needed.
 
 ```
-                      ┌──────────────────── your app ────────────────────┐
- "Call Kim Minsu"  ─► │ ① load    index file → tokens → values → vault    │
-                      │ ② mask    newmean-pii: "Call [PERSON_1]"  ────────┼──► LLM provider
-                      │ ④ restore "I called [PERSON_1]" → "...Kim Minsu"  │◄── ③ answer
-                      │ ⑤ save    new values → tokens; write index file   │
-                      └───────────────┬───────────────────────────────────┘
+                        ┌────────────────────── your app ───────────────────────┐
+ "Call Alex Parker"  ─► │ ① load    index file → tokens → values → vault        │
+                        │ ② mask    newmean-pii: "Call [PERSON_1]"  ────────────┼──► LLM provider
+                        │ ④ restore "I called [PERSON_1]" → "...Alex Parker"    │◄── ③ answer
+                        │ ⑤ save    new values → tokens; write index file       │
+                        └─────────────┬─────────────────────────────────────────┘
                                       │
-                      ┌──────── Databunker Pro ─────────────────────────────┐
-                      │ tokens      7f3a2c1e-… → "Kim Minsu"  (encrypted)   │
-                      │             91bc44d0-… → "010-1234-5678"            │
-                      │ index file  vault-<app>-<sha256(session)>.json      │
-                      │             [PERSON_1] → 7f3a2c1e-…  (no PII)       │
-                      └─────────────────────────────────────────────────────┘
+                        ┌─────────────┴─ Databunker Pro ────────────────────────┐
+                        │ tokens        7f3a2c1e-… → "Alex Parker"  (encrypted) │
+                        │               91bc44d0-… → "+1 415 555 0134"          │
+                        │ index file    vault-<app>-<sha256(session)>.json      │
+                        │               [PERSON_1] → 7f3a2c1e-…  (no PII)       │
+                        └───────────────────────────────────────────────────────┘
 ```
 
-1. **Load.** Read the session's index file and resolve all its tokens in one call (`BulkListUnlock` + `BulkListTokens`). Rebuild the vault: `[PERSON_1]` is "Kim Minsu" again. A new session starts with an empty vault.
+1. **Load.** Read the session's index file and resolve all its tokens in one call (`BulkListUnlock` + `BulkListTokens`). Rebuild the vault: `[PERSON_1]` is "Alex Parker" again. A new session starts with an empty vault.
 2. **Mask.** newmean-pii masks the new message. Known values keep their placeholders, new values get the next number.
 3. **Call the model** with the masked text.
 4. **Restore** the real values in the answer from the vault.
@@ -112,8 +112,8 @@ store.save(vault)                                      # ⑤ tokenize new values
 ```json
 {
   "records": [
-    { "tokentype": "string", "record": "Kim Minsu" },
-    { "tokentype": "string", "record": "010-1234-5678" }
+    { "tokentype": "string", "record": "Alex Parker" },
+    { "tokentype": "string", "record": "+1 415 555 0134" }
   ],
   "unique": true,
   "slidingtime": "30d"
@@ -145,48 +145,48 @@ SYSTEM = ("Text in square brackets with a label and a number, such as [PERSON_n]
 
 ## What each stage looks like
 
-`examples/pipeline.py` runs two turns of one session and prints every stage. This is its output from a [GitHub Actions run](https://github.com/securitybunker/databunkerpro-llm-poc/actions/runs/46180655946), shortened. CI has no API key, so the model's answer is emulated: it repeats the placeholders it received.
+`examples/pipeline.py` runs two turns of one session and prints every stage. This is its output from a [GitHub Actions run](https://github.com/securitybunker/databunkerpro-llm-poc/actions/runs/46254196568), shortened. CI has no API key, so the model's answer is emulated: it repeats the placeholders it received.
 
 ```
 TURN 1
 ──── 1. original text ──────────────────────────────────────────────────────
-Please call Kim Minsu on 010-1234-5678 and email kim.minsu@example.com about order 4471.
+Please call Alex Parker on +1 415 555 0134 and email alex@example.com about order 4471.
 
 ──── 2. PII detected ───────────────────────────────────────────────────────
-  PERSON   'Kim Minsu'                → [PERSON_1]
-  PHONE    '010-1234-5678'            → [PHONE_1]
-  EMAIL    'kim.minsu@example.com'    → [EMAIL_1]
+  PERSON   'Alex Parker'              → [PERSON_1]
+  PHONE    '+1 415 555 0134'          → [PHONE_1]
+  EMAIL    'alex@example.com'         → [EMAIL_1]
 
 ──── 3. masked text sent to the LLM ────────────────────────────────────────
 Please call [PERSON_1] on [PHONE_1] and email [EMAIL_1] about order 4471.
 
 ──── 4. LLM answer (emulated, no model called) ─────────────────────────────
   raw      : Noted, I'll follow up with [PERSON_1], [PHONE_1], [EMAIL_1].
-  restored : Noted, I'll follow up with Kim Minsu, 010-1234-5678, kim.minsu@example.com.
+  restored : Noted, I'll follow up with Alex Parker, +1 415 555 0134, alex@example.com.
 
 ──── 6. tokens in Databunker ───────────────────────────────────────────────
-  [PERSON_1]   a6547088-f09b-b107-11a2-2306da285f3a  'Kim Minsu'  ← existed before this run (shared token)
-               sliding 30 days, created 2026-11-28 19:20:52, last used 2026-11-28 19:21:03
-  [PHONE_1]    b6a1423d-756b-6aaf-2e38-7db0e8db0308  '010-1234-5678'  ← existed before this run (shared token)
-               sliding 30 days, created 2026-11-28 19:20:52, last used 2026-11-28 19:21:03
-  [EMAIL_1]    63b79b84-06b2-7af1-7e1f-e073cc564105  'kim.minsu@example.com'
-               sliding 30 days, created 2026-11-28 19:21:03, last used 2026-11-28 19:21:03
+  [PERSON_1]   f47b419d-e9ea-6d67-5549-15be20a3191b  'Alex Parker'  ← existed before this run (shared token)
+               sliding 30 days, created 2026-11-29 10:49:52, last used 2026-11-29 10:50:03
+  [PHONE_1]    ab732f41-a985-521b-80ff-38acc61592a5  '+1 415 555 0134'  ← existed before this run (shared token)
+               sliding 30 days, created 2026-11-29 10:49:52, last used 2026-11-29 10:50:03
+  [EMAIL_1]    0923de7d-4983-dc72-596d-8529ac4bb6d6  'alex@example.com'
+               sliding 30 days, created 2026-11-29 10:50:03, last used 2026-11-29 10:50:03
 
 TURN 2
 ──── 2. PII detected ───────────────────────────────────────────────────────
-  PERSON   "Kim Minsu's"              → [PERSON_2]
-  PERSON   'Sarah Chen'               → [PERSON_3]
+  PERSON   'Sarah Chen'               → [PERSON_2]
   EMAIL    'sarah.chen@example.com'   → [EMAIL_2]
+  PERSON   'Alex Parker'              → [PERSON_1]
 
 ──── 3. masked text sent to the LLM ────────────────────────────────────────
-Also send the invoice to [PERSON_2] colleague [PERSON_3] at [EMAIL_2].
+Also send the invoice to [PERSON_2] at [EMAIL_2] and copy [PERSON_1].
 ```
 
 Three things to read from it:
 
-- **Shared tokens.** "Kim Minsu" and the phone number were tokenized a few seconds earlier by the test suite, in another session. `unique: true` returned the existing tokens and restarted their expiry instead of storing the values twice.
-- **Numbers carry over.** Turn 2 continues at `[PERSON_2]` and `[EMAIL_2]` because the vault was loaded back from the index file.
-- **Detection is not perfect.** "Kim Minsu's" was detected with the possessive, so it became a new value, `[PERSON_2]`, instead of reusing `[PERSON_1]`. The model still sees no personal data, but it no longer knows the two are the same person.
+- **Shared tokens.** "Alex Parker" and the phone number were tokenized a few seconds earlier by the test suite, in another session. `unique: true` returned the existing tokens and restarted their expiry instead of storing the values twice.
+- **Known values keep their placeholder.** In turn 2, "Alex Parker" is `[PERSON_1]` again, because the vault was loaded back from the index file.
+- **New values continue the numbering.** Sarah Chen and her email become `[PERSON_2]` and `[EMAIL_2]`, never a number this session has already used.
 
 ## Expiration and shared values
 
@@ -196,7 +196,7 @@ Tokens and index files both use a **sliding** expiry (`slidingtime`, `30d` by de
 - Each save writes a new index file, so a session's window restarts on every turn that changes it.
 - When a token has expired, its placeholder is dropped from the vault. The session's counters are kept, so `[PERSON_1]` is never given to a different value later.
 
-`unique: true` keeps one token per value. "Kim Minsu" can be `[PERSON_1]` in one session and `[PERSON_3]` in another, and both index files point at the same token. That means one licensed record instead of one per session, and either session extends the token's life. Deleting a session removes only its index file, never the tokens, because another session may still hold them.
+`unique: true` keeps one token per value. "Alex Parker" can be `[PERSON_1]` in one session and `[PERSON_3]` in another, and both index files point at the same token. That means one licensed record instead of one per session, and either session extends the token's life. Deleting a session removes only its index file, never the tokens, because another session may still hold them.
 
 <Tip>
 If the personal data reaches the prompt from your own database rather than from free text, you can skip detection: store the user in Databunker Pro and keep the user token in place of the profile, as in [Store user fields](/pro/howtos/store-user-fields).
