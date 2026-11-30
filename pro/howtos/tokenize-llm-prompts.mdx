@@ -79,7 +79,11 @@ The glue is under 250 lines of Python in **[databunkerpro-llm-poc](https://githu
 2. **Mask.** newmean-pii masks the new message. Known values keep their placeholders, new values get the next number.
 3. **Call the model** with the masked text.
 4. **Restore** the real values in the answer from the vault.
-5. **Save.** Send only the values this session has not tokenized yet to `TokenCreateBulk`, then write the new index file.
+5. **Save.** Tokenize the new values with `TokenCreateBulk`, then write the new index file.
+
+<Note>
+All new values of a turn are tokenized with **one** `TokenCreateBulk` request: a message with a name, a phone number and an email makes one call, not three. Values the session has already tokenized are not sent again.
+</Note>
 
 The session files belong to one service user per application, created on first use. Files need an owner in Databunker Pro.
 
@@ -251,7 +255,7 @@ The vault is not free, and the honest entries run the other way too:
 
 | | Your own token store | Databunker Pro |
 | --- | --- | --- |
-| Latency | A local query | One call to tokenize, one to resolve |
+| Latency | A local query | Per turn: one call to tokenize all new values, two to resolve (`BulkListUnlock` + `BulkListTokens`), plus reading and writing the index file |
 | Cost per value | Storage | One licensed record per distinct value — see [what counts as a record](/pro/get-started/licensing#what-counts-as-a-record) |
 | Failure mode | Your database is already on the request path | The vault becomes a dependency on the request path |
 
