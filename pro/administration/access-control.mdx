@@ -216,6 +216,41 @@ if (r.profile.age !== undefined) {
 }
 ```
 
+## Scoping file access by tag
+
+A policy can limit a role to files carrying certain [tags](/pro/concepts/file-vault#tag-files) with a `users.file.<tag>` resource. Patterns work too: `users.file.kyc-*` covers every tag starting with `kyc-`, and `users.file.*` covers all tags.
+
+This policy lets a reviewer read files awaiting review and move them to `approved`, and nothing else:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "Role": "kyc-reviewer" },
+  "Action": ["FileGet", "FileListUserFiles", "FileRenameTag"],
+  "Resource": ["users.file.pending-review", "users.file.approved"]
+}
+```
+
+### What a tag-limited role may do
+
+| Call | Allowed when |
+| --- | --- |
+| `FileGet`, `FileListUserFiles` | The file has at least one permitted tag. The response lists only the permitted tags. |
+| `FileGet` with `tag`, `BulkListFilesByTag` | The requested tag is permitted. |
+| `FileCreate` | Every tag in the request is permitted. |
+| `FileAddTags`, `FileDeleteTags` | Every listed tag is permitted. |
+| `FileRenameTag` | Both `tag` and `newtag` are permitted. |
+| `FileReplaceTags` | Never. Replacing the whole set needs access to all file tags. |
+| `FileDelete` | Every tag on the file is permitted. |
+
+A role has **access to all file tags** when its policy names no `users.file.<tag>` resource, or only `users.file.*`. A role limited by group alone, with `users.group.<name>`, keeps it. When a policy combines tag and group resources, both limits apply.
+
+Points to plan for:
+
+- **Tags a role may not see** stay on the file and are left out of its responses. `FileAddTags`, `FileDeleteTags` and `FileRenameTag` never touch them, so a role cannot remove or reveal them.
+- **An untagged file** matches no tag, so a tag-limited role cannot see it. Removing the last tag a role may see hides the file from that role.
+- **A file the role cannot see** returns `404`, not `403`, so its existence is not disclosed.
+
 ## How CRBAC differs from plain RBAC
 
 Static RBAC answers "which endpoints may this role call?". CRBAC additionally evaluates the request itself, so the same role can be allowed or refused depending on runtime context passed in `request_metadata`, and the response can be masked field by field rather than allowed or denied whole.

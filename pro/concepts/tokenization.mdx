@@ -134,9 +134,34 @@ Output:
 }
 ```
 
+## Tags
+
+A token can carry tags that describe it, such as the application or data class it belongs to. Pass `tags` to `TokenCreate`, as an array or a comma-separated string:
+
+```json
+{
+  "tokentype": "string",
+  "record": "Alex Parker",
+  "tags": ["support-bot", "pii"]
+}
+```
+
+In `TokenCreateBulk`, a top-level `tags` applies to every record, and a record can add its own `tags`. A record with invalid tags is reported in `errors`, and the rest of the batch is still created.
+
+- **Rules**: the same as for [file tags](/pro/concepts/file-vault#tag-files). Tags are lowercased, de-duplicated and sorted, must match `^[a-z0-9][a-z0-9._-]{0,49}$`, and a request carries at most 16.
+- **With `unique`**: when the value already has a token, the new tags are added to the ones it has. A call without tags leaves them unchanged.
+- **`TokenGet`** returns `tags`, an empty list when there are none.
+- **Deleting** a token with `TokenDelete` or `BulkDeleteTokens` removes its tags.
+
+<Warning>
+Keep tags few and stable: an application, a purpose, a data class. Never put a session ID, user ID or other per-record value in a tag. Tags are stored unencrypted so they can be indexed, and with `unique` they merge, so a per-request value would keep adding tags to the same shared token.
+</Warning>
+
+Token tags are not yet evaluated by [access-control policies](/pro/administration/access-control), unlike file tags.
+
 ### Read and delete in bulk
 
-Bulk read and delete return or destroy plaintext for many records at once, so they require a short-lived **[unlock UUID](/pro/api/authentication#bulk-unlock-uuid)** as an extra authorization step. Call `BulkListUnlock` first, then pass the returned `unlockuuid` to `BulkListTokens` or `BulkDeleteTokens` along with the token UUIDs.
+Bulk read and delete return or destroy plaintext for many records at once, so they require a short-lived **[unlock UUID](/pro/api/authentication#bulk-unlock-uuid)** as an extra authorization step. Call `BulkListUnlock` first, then pass the returned `unlockuuid` to `BulkListTokens` or `BulkDeleteTokens` along with the tokens. `BulkDeleteTokens` accepts token UUIDs and format-preserving base tokens in the same list.
 
 ```bash
 # 1. Obtain an unlock UUID
@@ -165,7 +190,7 @@ curl -X POST https://databunker.pro/v2/BulkDeleteTokens \
     "unlockuuid": "e1f2a3b4-...",
     "tokens": ["550e8400-e29b-41d4-a716-446655440000", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"]
   }'
-# -> { "status": "ok", "deleted": 2 }
+# -> { "status": "ok", "total": 2 }
 ```
 
 ## Compliance and scale

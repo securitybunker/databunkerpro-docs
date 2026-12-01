@@ -30,9 +30,12 @@ The storage backend only ever holds ciphertext — the keys live in the vault, n
 
 | Endpoint | Purpose |
 | --- | --- |
-| `FileCreate` | Store an encrypted file for a user |
-| `FileGet` | Retrieve and decrypt a file |
-| `FileListUserFiles` | List a user's files (metadata only) |
+| `FileCreate` | Store an encrypted file for a user, optionally with tags |
+| `FileGet` | Retrieve and decrypt a file, by UUID, name or tag |
+| `FileListUserFiles` | List a user's files (metadata only), optionally filtered by tag |
+| `FileAddTags` / `FileDeleteTags` / `FileRenameTag` | Change some of a file's tags |
+| `FileReplaceTags` | Replace a file's whole tag set |
+| `BulkListFilesByTag` | List the files carrying a tag across the tenant (metadata only) |
 | `FileDelete` | Remove a file's object and metadata |
 
 Every call identifies the owning user with a `mode` (`login`, `token`, `email`, `phone`, or `custom`) and the matching `identity`.
@@ -51,6 +54,7 @@ curl -X POST https://databunker.pro/v2/FileCreate \
     "identity": "user@example.com",
     "filename": "passport.pdf",
     "filedata": "JVBERi0xLjQKJ...",
+    "tags": ["passport", "kyc"],
     "slidingtime": "1y"
   }'
 ```
@@ -62,11 +66,12 @@ Output:
   "status": "ok",
   "token": "550e8400-e29b-41d4-a716-446655440000",
   "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "duplicate": false
+  "duplicate": false,
+  "tags": ["kyc", "passport"]
 }
 ```
 
-If the same content is uploaded again for the same user, no new object is written and the response sets `"duplicate": true`.
+If the same content is uploaded again for the same user, no new object is written and the response sets `"duplicate": true`. Uploading the same content with **different** tags returns `409` instead: change the tags of the existing file with the calls in [Tag files](#tag-files).
 
 ## Retrieve a file
 
@@ -118,11 +123,66 @@ curl -X POST https://databunker.pro/v2/FileListUserFiles \
       "filename": "passport.pdf",
       "mimetype": "application/pdf",
       "size": 20481,
+      "tags": ["kyc", "passport"],
       "creationtime": 1751980800
     }
   ]
 }
 ```
+
+Add a `tag` to return only the files carrying it.
+
+## Tag files
+
+Tags label a file by document type, such as `passport`, `proof-of-address` or `pending-review`, so you can find it without relying on the filename. They also scope access: a policy can limit a role to files with certain tags, as described in [Scoping file access by tag](/pro/administration/access-control#scoping-file-access-by-tag).
+
+Tags are lowercased, de-duplicated and sorted on write. Each must match `^[a-z0-9][a-z0-9._-]{0,49}$`, and a file carries at most 16. Tags are stored unencrypted so they can be indexed, so use them for document types and statuses, never for personal data.
+
+### Find files by tag
+
+| Call | Returns |
+| --- | --- |
+| `FileGet` with `tag` | The newest of the user's files carrying the tag |
+| `FileListUserFiles` with `tag` | The user's files carrying the tag |
+| `BulkListFilesByTag` | Every file in the tenant carrying the tag, metadata only |
+
+### Change a file's tags
+
+| Call | What it does |
+| --- | --- |
+| `FileAddTags` | Adds the listed tags. Tags the file already has are skipped. |
+| `FileDeleteTags` | Removes the listed tags the file has, possibly all of them. Others are ignored. |
+| `FileRenameTag` | Replaces `tag` with `newtag`. If the file already has `newtag`, `tag` is just removed. |
+| `FileReplaceTags` | Replaces the whole set. Tags you leave out are removed. |
+
+`FileAddTags` and `FileDeleteTags` take `tags` as an array or a comma-separated string. Each call returns the file's tags afterwards, limited to the ones the caller may see. A call that would leave a file with more than 16 tags is refused, and nothing is stored.
+
+```bash
+curl -X POST https://databunker.pro/v2/FileRenameTag \
+  -H "X-Bunker-Token: <access-token>" \
+  -H "X-Bunker-Tenant: <tenant-name>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "email",
+    "identity": "user@example.com",
+    "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "tag": "pending-review",
+    "newtag": "approved"
+  }'
+```
+
+```json
+{
+  "status": "ok",
+  "token": "550e8400-e29b-41d4-a716-446655440000",
+  "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "tags": ["approved", "kyc"]
+}
+```
+
+<Note>
+`FileReplaceTags` requires access to all file tags. A role limited to some tags changes them with `FileAddTags`, `FileDeleteTags` and `FileRenameTag`, which only touch the tags they name.
+</Note>
 
 ## Delete a file
 
@@ -147,5 +207,5 @@ Files support the same expiration model as tokens. Set `slidingtime` for a relat
 ## Next steps
 
 - [PII vault](/pro/get-started/pii-vault) — the user record a file is attached to
-- [Access control](/pro/administration/access-control) — who may upload, list, and download
+- [Access control](/pro/administration/access-control) — who may upload, list, and download, including [scoping by tag](/pro/administration/access-control#scoping-file-access-by-tag)
 - [Backup and recovery](/pro/administration/backup-and-recovery) — files are covered by the same key model
