@@ -39,6 +39,9 @@ The `message` field is human-readable. Representative messages per status code:
 | `The mode parameter has an incorrect format` | An enum-style parameter has an unexpected value |
 | `Failed to validate user schema: ...` | The profile fails the configured user record schema |
 | `The filedata parameter is not valid base64` | File upload payload is not base64-encoded |
+| `The tag "…" has an invalid format` | A file or token tag doesn't match `^[a-z0-9][a-z0-9._-]{0,49}$` |
+| `Too many tags, the maximum is 16` | A file would carry more than 16 tags |
+| `Unknown Action: "…"` | A policy names an API that doesn't exist. Other policy validation messages name the field at fault, such as `Invalid Effect` or `Unknown Condition operator` |
 
 ### 403 — Access denied
 
@@ -54,6 +57,8 @@ The `message` field is human-readable. Representative messages per status code:
 | `The unlockuuid value was not found or is not valid` | The [bulk-unlock UUID](/pro/api/authentication#bulk-unlock-uuid) is missing, wrong, or past its 60-second lifetime |
 | `Only the main tenant can use this API` | A [main-tenant-only endpoint](/pro/api/authentication#endpoint-permission-levels) was called by another tenant |
 | `Can not view another tenant account` | `TenantGet` was called for another tenant |
+| `Not authorized to use the tag "…"` | The role's [`users.file.<tag>` policy](/pro/administration/access-control#scoping-file-access-by-tag) doesn't cover a tag in the request |
+| `Replacing all tags of a file requires access to all file tags` | `FileReplaceTags` was called by a role limited to some file tags |
 
 ### 404 — Not found
 
@@ -63,6 +68,8 @@ The `message` field is human-readable. Representative messages per status code:
 | `Token not found` | The token UUID does not exist or has expired |
 | `The group record was not found` | Unknown group ID |
 | `The legal basis record was not found` | Unknown legal-basis `brief` |
+| `The file was not found` | No such file, or the role's tag policy doesn't let it see the file. A hidden file returns `404`, not `403`, so its existence isn't revealed |
+| `The file has no tag "…"` | `FileRenameTag` was called with a `tag` the file doesn't have |
 | `The API request was not found` | The `/v2/<name>` endpoint name does not exist |
 
 ### 409 — Conflict
@@ -73,6 +80,8 @@ The `message` field is human-readable. Representative messages per status code:
 | `The role record already exists` | Create called with a name that is already taken |
 | `Duplicate tenant name` | Tenant name already in use |
 | `This user request is closed` | Approve/cancel called on a request that is no longer open |
+| `The same file is already stored with different tags` | `FileCreate` re-uploaded the same content with other tags. Change the tags of the existing file instead |
+| `The file already has the tag "…"` | `FileRenameTag` was called with a `newtag` the file already has |
 
 ### 500 — Internal server error
 
@@ -87,4 +96,5 @@ Server-side error details (database errors, stack context) are **never** include
 
 - **`UserPrelogin` captcha failure** returns HTTP `200` with `{"status":"error","message":"captcha-error"}` — the user portal login flow consumes this in-body. Always check the `status` field on prelogin responses.
 - **Public endpoints** (`UserPrelogin`, `UserLogin`, `CaptchaCreate`, `SharedRecordGet`, `TenantGetUIConf`) require no token; all other endpoints return `403` without a valid one — see [Authentication](/pro/api/authentication).
-- **Unknown endpoint names** under `/v2/` return `404` with `The API request was not found`; unknown URL paths outside `/v2/` return `404` with `endpoint is missing`.
+- **Unknown endpoint names** under `/v2/` return `404` with `The API request was not found`; unknown URL paths outside `/v2/` return `404` with `The endpoint is missing`.
+- **An expired token** read with `TokenGet` returns HTTP `200` with `{"status":"error","reason":"The token has expired"}`. Note the `reason` field instead of `message`.
