@@ -157,7 +157,7 @@ In `TokenCreateBulk`, a top-level `tags` applies to every record, and a record c
 Keep tags few and stable: an application, a purpose, a data class. Never put a session ID, user ID or other per-record value in a tag. Tags are stored unencrypted so they can be indexed, and with `unique` they merge, so a per-request value would keep adding tags to the same shared token.
 </Warning>
 
-Token tags are not yet evaluated by [access-control policies](/pro/administration/access-control), unlike file tags.
+A policy can limit a role to tokens with certain tags. See [Scoping token access by tag](/pro/administration/access-control#scoping-token-access-by-tag).
 
 ### Read and delete in bulk
 
