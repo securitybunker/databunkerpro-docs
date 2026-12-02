@@ -71,7 +71,7 @@ We have introduced a specialized secure API to control and limit bulk data expor
 
 ### Personal data in LLM prompts
 
-Text sent to a hosted model, and the logs and traces around it, leaves your infrastructure. Databunker Pro can keep personal data out of it: the values in a prompt are replaced with short placeholders such as `[PERSON_1]`, each value is stored as an encrypted token, and the real values are restored only in the model's answer. The model provider never receives them. See [Tokenize LLM prompts](/pro/howtos/tokenize-llm-prompts). For AI agents, an API gateway plugin does the same for every model request, and restores the real values in tool calls, so MCP tools receive them; see [Protect AI agents at the gateway](/pro/howtos/llm-gateway).
+Text sent to a hosted model, and the logs and traces around it, leaves your infrastructure. Databunker Pro can keep personal data out of it: the values in a prompt are replaced with short placeholders such as `[PERSON_1]`, each value is stored as an encrypted token, and the real values are restored only in the model's answer. The model provider never receives them. See [Tokenize LLM prompts](/pro/howtos/tokenize-llm-prompts). For AI agents, an API gateway plugin does the same for every model request, and restores the real values in tool calls, so MCP tools receive them; see [Protect AI agents at the gateway](/pro/howtos/llm-gateway-plugin).
 
 ### Wrapping keys and Shamir key shares
 

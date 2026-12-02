@@ -90,7 +90,7 @@
                   "pro/howtos/clean-users-table",
                   "pro/howtos/store-user-fields",
                   "pro/howtos/tokenize-llm-prompts",
-                  "pro/howtos/llm-gateway",
+                  "pro/howtos/llm-gateway-plugin",
                   "pro/howtos/session-management"
                 ]
               },
