@@ -34,13 +34,14 @@ The `message` field is human-readable. Representative messages per status code:
 | Message | Cause |
 | ------------------------------------------------- | ---------------------------------------------------------- |
 | `Missing API request parameters: profile` | A required request field was omitted (lists the fields) |
-| `Failed to decode the request body` | The body is not valid JSON |
+| `Failed to parse the request body` | The body is not valid JSON |
 | `Bad UUID` | An identifier is not a valid UUID |
 | `The mode parameter has an incorrect format` | An enum-style parameter has an unexpected value |
 | `Failed to validate user schema: ...` | The profile fails the configured user record schema |
 | `The filedata parameter is not valid base64` | File upload payload is not base64-encoded |
 | `The tag "…" has an invalid format` | A file or token tag doesn't match `^[a-z0-9][a-z0-9._-]{0,49}$` |
 | `Too many tags, the maximum is 16` | A file would carry more than 16 tags |
+| `The records parameter must be a non-empty list` | A bulk call got an empty or non-list `records`, `tokens` or `users` |
 | `Unknown Action: "…"` | A policy names an API that doesn't exist. Other policy validation messages name the field at fault, such as `Invalid Effect` or `Unknown Condition operator` |
 
 ### 403 — Access denied
