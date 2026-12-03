@@ -58,8 +58,7 @@ The `message` field is human-readable. Representative messages per status code:
 | `The unlockuuid value was not found or is not valid` | The [bulk-unlock UUID](/pro/api/authentication#bulk-unlock-uuid) is missing, wrong, or past its 60-second lifetime |
 | `Only the main tenant can use this API` | A [main-tenant-only endpoint](/pro/api/authentication#endpoint-permission-levels) was called by another tenant |
 | `Can not view another tenant account` | `TenantGet` was called for another tenant |
-| `Not authorized to use the tag "…"` | The role's [`users.file.<tag>` policy](/pro/administration/access-control#scoping-file-access-by-tag) doesn't cover a tag in the request |
-| `Replacing all tags of a file requires access to all file tags` | `FileReplaceTags` was called by a role limited to some file tags |
+| `Not authorized to use the tag "…"` | The role's [`users.file.<tag>`](/pro/administration/access-control#scoping-file-access-by-tag) or [`tokens.tag.<tag>`](/pro/administration/access-control#scoping-token-access-by-tag) policy doesn't cover a tag in the request |
 
 ### 404 — Not found
 
@@ -71,6 +70,7 @@ The `message` field is human-readable. Representative messages per status code:
 | `The legal basis record was not found` | Unknown legal-basis `brief` |
 | `The file was not found` | No such file, or the role's tag policy doesn't let it see the file. A hidden file returns `404`, not `403`, so its existence isn't revealed |
 | `The file has no tag "…"` | `FileRenameTag` was called with a `tag` the file doesn't have |
+| `The token has no tag "…"` | `TokenRenameTag` was called with a `tag` the token doesn't have |
 | `The API request was not found` | The `/v2/<name>` endpoint name does not exist |
 
 ### 409 — Conflict
@@ -83,6 +83,7 @@ The `message` field is human-readable. Representative messages per status code:
 | `This user request is closed` | Approve/cancel called on a request that is no longer open |
 | `The same file is already stored with different tags` | `FileCreate` re-uploaded the same content with other tags. Change the tags of the existing file instead |
 | `The file already has the tag "…"` | `FileRenameTag` was called with a `newtag` the file already has |
+| `The token already has the tag "…"` | `TokenRenameTag` was called with a `newtag` the token already has |
 
 ### 500 — Internal server error
 

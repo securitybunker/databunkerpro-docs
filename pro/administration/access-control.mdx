@@ -240,7 +240,6 @@ This policy lets a reviewer read files awaiting review and move them to `approve
 | `FileCreate` | Every tag in the request is permitted. |
 | `FileAddTags`, `FileDeleteTags` | Every listed tag is permitted. |
 | `FileRenameTag` | Both `tag` and `newtag` are permitted. |
-| `FileReplaceTags` | Never. Replacing the whole set needs access to all file tags. |
 | `FileDelete` | The file has at least one permitted tag. The file is deleted with all its tags. |
 
 A role has **access to all file tags** when its policy names no `users.file.<tag>` resource, or only `users.file.*`. A role limited by group alone, with `users.group.<name>`, keeps it. When a policy combines tag and group resources, both limits apply.
@@ -271,12 +270,15 @@ This policy lets an HR application read and delete tokens tagged `hr`, and nothi
 | `TokenGet`, `BulkListTokens` | The token has at least one permitted tag. The response lists only the permitted tags. |
 | `TokenCreate`, `TokenCreateBulk` | Every tag in the request is permitted. |
 | `TokenDelete`, `BulkDeleteTokens` | The token has at least one permitted tag. The token is deleted with all its tags. |
+| `TokenAddTags`, `TokenDeleteTags` | The token has at least one permitted tag, and every listed tag is permitted. |
+| `TokenRenameTag` | The token has at least one permitted tag, and both `tag` and `newtag` are permitted. |
 
 `tokens`, `tokens.*` and `tokens.tag.*` give access to all tokens, including untagged ones.
 
 Points to plan for:
 
 - **An untagged token** matches no tag, so a tag-limited role cannot see or delete it.
+- **Tags a role may not see** stay on the token and are left out of its responses. `TokenAddTags`, `TokenDeleteTags` and `TokenRenameTag` never touch them.
 - **A token the role cannot see** is reported as not found. `BulkListTokens` and `BulkDeleteTokens` skip it.
 
 ## How CRBAC differs from plain RBAC

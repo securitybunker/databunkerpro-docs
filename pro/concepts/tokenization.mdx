@@ -159,6 +159,36 @@ Keep tags few and stable: an application, a purpose, a data class. Never put a s
 
 A policy can limit a role to tokens with certain tags. See [Scoping token access by tag](/pro/administration/access-control#scoping-token-access-by-tag).
 
+### Change a token's tags
+
+| Call | What it does |
+| --- | --- |
+| `TokenAddTags` | Adds the listed tags. Tags the token already has are skipped. |
+| `TokenDeleteTags` | Removes the listed tags the token has, possibly all of them. Others are ignored. |
+| `TokenRenameTag` | Replaces `tag` with `newtag`. Refused with `409` if the token already has `newtag`. |
+
+`token` is the token UUID or the token value, such as a format-preserving credit card token. `TokenAddTags` and `TokenDeleteTags` take `tags` as an array or a comma-separated string. Each call returns the token's tags afterwards, limited to the ones the caller may see.
+
+```bash
+curl -X POST https://databunker.pro/v2/TokenRenameTag \
+  -H "X-Bunker-Token: <access-token>" \
+  -H "X-Bunker-Tenant: <tenant-name>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "4111111111111111",
+    "tag": "payments-eu",
+    "newtag": "payments"
+  }'
+```
+
+```json
+{
+  "status": "ok",
+  "tokenuuid": "550e8400-e29b-41d4-a716-446655440000",
+  "tags": ["payments", "pii"]
+}
+```
+
 ### Read and delete in bulk
 
 Bulk read and delete return or destroy plaintext for many records at once, so they require a short-lived **[unlock UUID](/pro/api/authentication#bulk-unlock-uuid)** as an extra authorization step. Call `BulkListUnlock` first, then pass the returned `unlockuuid` to `BulkListTokens` or `BulkDeleteTokens` along with the tokens. `BulkDeleteTokens` accepts token UUIDs and format-preserving base tokens in the same list.
