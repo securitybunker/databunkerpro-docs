@@ -107,7 +107,7 @@ const rootClient = new DatabunkerproAPI(
 );
 
 // Step 1: Create a new sub-account (tenant)
-const tenantResponse = await rootClient.tenantCreate({
+const tenantResponse = await rootClient.createTenant({
   tenantorg: "acme-corp",
   tenantname: "subaccount-001"
 });
@@ -118,17 +118,16 @@ const tenantName = "subaccount-001";
 // Step 2: Initialize client with tenant admin token
 const tenantClient = new DatabunkerproAPI(
   "https://your-databunker-instance.com",
-  tenantAdminToken
+  tenantAdminToken,
+  tenantName
 );
 
 // Step 3: Create users in the sub-account
-const userResponse = await tenantClient.userCreate({
-  profile: {
-    login: "user1",
-    email: "user1@subaccount-001.com",
-    firstname: "John",
-    lastname: "Doe"
-  }
+const userResponse = await tenantClient.createUser({
+  login: "user1",
+  email: "user1@subaccount-001.com",
+  firstname: "John",
+  lastname: "Doe"
 });
 
 console.log("Sub-account created with tenant admin token:", tenantAdminToken);
@@ -147,7 +146,7 @@ root_api = DatabunkerproAPI(
 )
 
 # Step 1: Create a new sub-account (tenant)
-tenant_response = root_api.tenant_create({
+tenant_response = root_api.create_tenant({
     "tenantorg": "acme-corp",
     "tenantname": "subaccount-001"
 })
@@ -163,13 +162,11 @@ tenant_api = DatabunkerproAPI(
 )
 
 # Step 3: Create users in the sub-account
-user_response = tenant_api.user_create({
-    "profile": {
-        "login": "user1",
-        "email": "user1@subaccount-001.com",
-        "firstname": "John",
-        "lastname": "Doe"
-    }
+user_response = tenant_api.create_user({
+    "login": "user1",
+    "email": "user1@subaccount-001.com",
+    "firstname": "John",
+    "lastname": "Doe"
 })
 
 print(f"Sub-account created with tenant admin token: {tenant_admin_token}")
@@ -220,10 +217,16 @@ curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
      -X POST https://your-databunker-instance/v2/GroupCreate \
      --data '{
        "groupname": "subaccount-001",
-       "description": "Sub-account group 001"
+       "groupdesc": "Sub-account group 001"
      }'
 
-# Step 3: Add the group admin to the group with admin role
+# Step 3: Create the group admin role
+curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/RoleCreate \
+     --data '{"rolename": "group-admin"}'
+
+# Step 4: Add the group admin to the group with that role
 curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
      -H 'Content-Type: application/json' \
      -X POST https://your-databunker-instance/v2/GroupAddUser \
@@ -231,13 +234,13 @@ curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
        "groupname": "subaccount-001",
        "mode": "token",
        "identity": "USER-TOKEN-FROM-STEP-1",
-       "role": "group-admin"
+       "rolename": "group-admin"
      }'
 ```
 
 ### Creating Policies for Group Admin
 
-Create a policy that allows the group admin to manage all users within their group:
+Two policies let the group admin read, create, delete and list the users of their own group. Create them and link them to the role:
 
 ```bash
 curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
@@ -251,23 +254,70 @@ curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
          "Action": [
            "UserGet",
            "UserCreate",
-           "UserUpdate",
            "UserDelete",
            "BulkListGroupUsers",
-           "BulkListUnlock",
            "GroupListUserGroups"
          ],
-         "Resource": [
-           "${target_group_members}.profile",
-           "${target_group_members}.consent",
-           "${target_group_members}.appdata"
-         ],
+         "Resource": ["${target_group_id}.*"],
          "Condition": {
            "StringEquals": {
-             "${principal_group_id}": "${target_group_id}"
+             "${user_group_id}": "${target_group_id}"
            }
          }
        }
+     }'
+
+curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/PolicyCreate \
+     --data '{
+       "policyname": "subaccount-unlock-policy",
+       "policy": {
+         "Effect": "Allow",
+         "Principal": { "Role": "group-admin" },
+         "Action": ["BulkListUnlock"],
+         "Resource": ["users"]
+       }
+     }'
+
+curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/RoleLinkPolicy \
+     --data '{"rolename": "group-admin", "policyname": "subaccount-admin-policy"}'
+
+curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/RoleLinkPolicy \
+     --data '{"rolename": "group-admin", "policyname": "subaccount-unlock-policy"}'
+```
+
+How the policies work:
+
+- **The condition** `${user_group_id}` = `${target_group_id}` holds only when the target user, or the group named in the request, is in the admin's group. Users of other groups and users without a group are refused.
+- **`${target_group_id}.*`** gives full access once the condition matched through that group.
+- **`BulkListUnlock`** has no target user or group, so a policy with a condition never allows it. The second policy allows it without one. An unlock UUID returns no data by itself; `BulkListGroupUsers` still checks the group.
+
+### Using the Group Admin Token
+
+Create an access token for the group admin. The admin uses it to create users in the group:
+
+```bash
+# Create the group admin's access token
+curl -H 'X-Bunker-Token: YOUR-ACCESS-TOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/XTokenCreateForUser \
+     --data '{"mode": "token", "identity": "USER-TOKEN-FROM-STEP-1"}'
+
+# Create a user in the sub-account, as the group admin
+curl -H 'X-Bunker-Token: GROUP-ADMIN-XTOKEN' \
+     -H 'Content-Type: application/json' \
+     -X POST https://your-databunker-instance/v2/UserCreate \
+     --data '{
+       "profile": {
+         "login": "user1",
+         "email": "user1@subaccount-001.com"
+       },
+       "groupname": "subaccount-001"
      }'
 ```
 
@@ -282,32 +332,28 @@ const client = new DatabunkerproAPI(
 );
 
 // Step 1: Create a group admin user
-const adminResponse = await client.userCreate({
-  profile: {
-    login: "group-admin-001",
-    email: "admin@subaccount-001.com",
-    firstname: "Admin",
-    lastname: "User"
-  }
+const adminResponse = await client.createUser({
+  login: "group-admin-001",
+  email: "admin@subaccount-001.com",
+  firstname: "Admin",
+  lastname: "User"
 });
 const adminToken = adminResponse.token;
 
 // Step 2: Create a group for the sub-account
-await client.groupCreate({
+await client.createGroup({
   groupname: "subaccount-001",
-  description: "Sub-account group 001"
+  groupdesc: "Sub-account group 001"
 });
 
-// Step 3: Add the group admin to the group with admin role
-await client.groupAddUser({
-  groupname: "subaccount-001",
-  mode: "token",
-  identity: adminToken,
-  role: "group-admin"
-});
+// Step 3: Create the group admin role
+await client.createRole({ rolename: "group-admin" });
 
-// Step 4: Create policy for group admin
-await client.policyCreate({
+// Step 4: Add the group admin to the group with that role
+await client.addUserToGroup("token", adminToken, "subaccount-001", "group-admin");
+
+// Step 5: Create the policies and link them to the role
+await client.createPolicy({
   policyname: "subaccount-admin-policy",
   policy: {
     Effect: "Allow",
@@ -315,51 +361,46 @@ await client.policyCreate({
     Action: [
       "UserGet",
       "UserCreate",
-      "UserUpdate",
       "UserDelete",
       "BulkListGroupUsers",
-      "BulkListUnlock",
       "GroupListUserGroups"
     ],
-    Resource: [
-      "${target_group_members}.profile",
-      "${target_group_members}.consent",
-      "${target_group_members}.appdata"
-    ],
+    Resource: ["${target_group_id}.*"],
     Condition: {
       StringEquals: {
-        "${principal_group_id}": "${target_group_id}"
+        "${user_group_id}": "${target_group_id}"
       }
     }
   }
 });
-
-// Step 5: Group admin can now create users in their group
-const groupAdminClient = new DatabunkerproAPI(
-  "https://your-databunker-instance.com",
-  adminToken
-);
-
-// Create a user in the sub-account
-const userResponse = await groupAdminClient.userCreate({
-  profile: {
-    login: "user1",
-    email: "user1@subaccount-001.com",
-    firstname: "John",
-    lastname: "Doe"
+await client.createPolicy({
+  policyname: "subaccount-unlock-policy",
+  policy: {
+    Effect: "Allow",
+    Principal: { Role: "group-admin" },
+    Action: ["BulkListUnlock"],
+    Resource: ["users"]
   }
 });
+await client.linkPolicy("group-admin", "subaccount-admin-policy");
+await client.linkPolicy("group-admin", "subaccount-unlock-policy");
 
-// Add user to the group
-await groupAdminClient.groupAddUser({
-  groupname: "subaccount-001",
-  mode: "token",
-  identity: userResponse.token,
-  role: "member"
-});
+// Step 6: The group admin creates and lists users in their group
+const { xtoken } = await client.createUserXToken("token", adminToken);
+const groupAdminClient = new DatabunkerproAPI(
+  "https://your-databunker-instance.com",
+  xtoken
+);
 
-console.log("Sub-account created using groups approach");
-console.log("Group admin token:", adminToken);
+const userResponse = await groupAdminClient.createUser(
+  { login: "user1", email: "user1@subaccount-001.com" },
+  { groupname: "subaccount-001" }
+);
+
+const { unlockuuid } = await groupAdminClient.bulkListUnlock();
+const members = await groupAdminClient.bulkListGroupUsers(unlockuuid, "subaccount-001");
+
+console.log("User created in sub-account:", userResponse.token);
 ```
 
 ### Benefits of Groups Approach
@@ -396,7 +437,7 @@ Create isolated sub-accounts for each customer:
 
 ```javascript
 // Create a tenant for each customer
-const customerTenant = await rootClient.tenantCreate({
+const customerTenant = await rootClient.createTenant({
   tenantorg: "saas-provider",
   tenantname: `customer-${customerId}`
 });
@@ -411,18 +452,13 @@ Organize departments within an organization:
 
 ```javascript
 // Create a group for each department
-await client.groupCreate({
+await client.createGroup({
   groupname: "engineering-department",
-  description: "Engineering team sub-account"
+  groupdesc: "Engineering team sub-account"
 });
 
 // Assign department admin
-await client.groupAddUser({
-  groupname: "engineering-department",
-  mode: "token",
-  identity: deptAdminToken,
-  role: "group-admin"
-});
+await client.addUserToGroup("token", deptAdminToken, "engineering-department", "group-admin");
 ```
 
 ### 3. **Reseller/Partner Program**
@@ -431,7 +467,7 @@ Enable partners to manage their own customer data:
 
 ```javascript
 // Create tenant for each reseller
-const resellerTenant = await rootClient.tenantCreate({
+const resellerTenant = await rootClient.createTenant({
   tenantorg: "partner-program",
   tenantname: `reseller-${resellerId}`
 });

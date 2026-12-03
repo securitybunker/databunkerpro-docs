@@ -151,39 +151,26 @@ const client = new DatabunkerproAPI(
 );
 
 // Step 1: Create a user
-const createResponse = await client.userCreate({
-  profile: {
-    login: "versionuser",
-    email: "versionuser@email.com"
-  }
+const createResponse = await client.createUser({
+  login: "versionuser",
+  email: "versionuser@email.com"
 });
 const userToken = createResponse.token;
 
 // Step 2: Update the user profile
-await client.userUpdate({
-  mode: "token",
-  identity: userToken,
-  profile: {
-    login: "versionuser",
-    email: "versionuser2@email.com"
-  }
+await client.updateUser("token", userToken, {
+  login: "versionuser",
+  email: "versionuser2@email.com"
 });
 
 // Step 3: Update again
-await client.userUpdate({
-  mode: "token",
-  identity: userToken,
-  profile: {
-    login: "versionuser",
-    email: "versionuser3@email.com"
-  }
+await client.updateUser("token", userToken, {
+  login: "versionuser",
+  email: "versionuser3@email.com"
 });
 
 // Step 4: List all versions
-const versionsResponse = await client.userListVersions({
-  mode: "token",
-  identity: userToken
-});
+const versionsResponse = await client.listUserVersions("token", userToken);
 
 console.log("User versions:", versionsResponse.versions);
 // Output: [
@@ -193,20 +180,12 @@ console.log("User versions:", versionsResponse.versions);
 // ]
 
 // Step 5: Retrieve a specific version
-const version1 = await client.userGet({
-  mode: "token",
-  identity: userToken,
-  version: 1
-});
+const version1 = await client.getUser("token", userToken, 1);
 
 console.log("Version 1 email:", version1.profile.email);
 // Output: "versionuser@email.com"
 
-const version2 = await client.userGet({
-  mode: "token",
-  identity: userToken,
-  version: 2
-});
+const version2 = await client.getUser("token", userToken, 2);
 
 console.log("Version 2 email:", version2.profile.email);
 // Output: "versionuser2@email.com"
@@ -223,39 +202,26 @@ api = DatabunkerproAPI(
 )
 
 # Step 1: Create a user
-create_response = api.user_create({
-    "profile": {
-        "login": "versionuser",
-        "email": "versionuser@email.com"
-    }
+create_response = api.create_user({
+    "login": "versionuser",
+    "email": "versionuser@email.com"
 })
 user_token = create_response["token"]
 
 # Step 2: Update the user profile
-api.user_update({
-    "mode": "token",
-    "identity": user_token,
-    "profile": {
-        "login": "versionuser",
-        "email": "versionuser2@email.com"
-    }
+api.update_user("token", user_token, {
+    "login": "versionuser",
+    "email": "versionuser2@email.com"
 })
 
 # Step 3: Update again
-api.user_update({
-    "mode": "token",
-    "identity": user_token,
-    "profile": {
-        "login": "versionuser",
-        "email": "versionuser3@email.com"
-    }
+api.update_user("token", user_token, {
+    "login": "versionuser",
+    "email": "versionuser3@email.com"
 })
 
 # Step 4: List all versions
-versions_response = api.user_list_versions({
-    "mode": "token",
-    "identity": user_token
-})
+versions_response = api.list_user_versions("token", user_token)
 
 print("User versions:", versions_response["versions"])
 # Output: [
@@ -265,20 +231,12 @@ print("User versions:", versions_response["versions"])
 # ]
 
 # Step 5: Retrieve a specific version
-version1 = api.user_get({
-    "mode": "token",
-    "identity": user_token,
-    "version": 1
-})
+version1 = api.get_user("token", user_token, 1)
 
 print("Version 1 email:", version1["profile"]["email"])
 # Output: "versionuser@email.com"
 
-version2 = api.user_get({
-    "mode": "token",
-    "identity": user_token,
-    "version": 2
-})
+version2 = api.get_user("token", user_token, 2)
 
 print("Version 2 email:", version2["profile"]["email"])
 # Output: "versionuser2@email.com"
@@ -351,44 +309,28 @@ const client = new DatabunkerproAPI(
 );
 
 // Step 1: Create user
-const userResponse = await client.userCreate({
-  profile: {
-    login: "appuser0",
-    email: "appuser0@email.com"
-  }
+const userResponse = await client.createUser({
+  login: "appuser0",
+  email: "appuser0@email.com"
 });
 const userToken = userResponse.token;
 
 // Step 2: Create appdata
-await client.appdataCreate({
-  appname: "mytestapp",
-  mode: "token",
-  identity: userToken,
-  appdata: {
-    score: 0,
-    note: "init"
-  }
+await client.createAppData("token", userToken, "mytestapp", {
+  score: 0,
+  note: "init"
 });
 
 // Step 3: Update appdata multiple times
 for (let v = 1; v <= 3; v++) {
-  await client.appdataUpdate({
-    appname: "mytestapp",
-    mode: "token",
-    identity: userToken,
-    appdata: {
-      score: v,
-      note: `update${v}`
-    }
+  await client.updateAppData("token", userToken, "mytestapp", {
+    score: v,
+    note: `update${v}`
   });
 }
 
 // Step 4: List all appdata versions
-const versionsResponse = await client.appdataListVersions({
-  appname: "mytestapp",
-  mode: "token",
-  identity: userToken
-});
+const versionsResponse = await client.listAppDataVersions("token", userToken, "mytestapp");
 
 console.log("Appdata versions:", versionsResponse.versions);
 // Output: [
@@ -431,43 +373,27 @@ api = DatabunkerproAPI(
 )
 
 # Step 1: Create user
-user_response = api.user_create({
-    "profile": {
-        "login": "appuser0",
-        "email": "appuser0@email.com"
-    }
+user_response = api.create_user({
+    "login": "appuser0",
+    "email": "appuser0@email.com"
 })
 user_token = user_response["token"]
 
 # Step 2: Create appdata
-api.appdata_create({
-    "appname": "mytestapp",
-    "mode": "token",
-    "identity": user_token,
-    "appdata": {
-        "score": 0,
-        "note": "init"
-    }
+api.create_app_data("token", user_token, "mytestapp", {
+    "score": 0,
+    "note": "init"
 })
 
 # Step 3: Update appdata multiple times
 for v in range(1, 4):
-    api.appdata_update({
-        "appname": "mytestapp",
-        "mode": "token",
-        "identity": user_token,
-        "appdata": {
-            "score": v,
-            "note": f"update{v}"
-        }
+    api.update_app_data("token", user_token, "mytestapp", {
+        "score": v,
+        "note": f"update{v}"
     })
 
 # Step 4: List all appdata versions
-versions_response = api.appdata_list_versions({
-    "appname": "mytestapp",
-    "mode": "token",
-    "identity": user_token
-})
+versions_response = api.list_app_data_versions("token", user_token, "mytestapp")
 
 print("Appdata versions:", versions_response["versions"])
 
@@ -501,10 +427,7 @@ Many regulations require maintaining a complete history of data changes:
 
 ```javascript
 // Track all changes to user email for GDPR compliance
-const versions = await client.userListVersions({
-  mode: "token",
-  identity: userToken
-});
+const versions = await client.listUserVersions("token", userToken);
 
 // Generate audit report
 const auditReport = versions.versions.map(v => ({
@@ -521,19 +444,11 @@ Restore previous versions when data is accidentally modified:
 ```javascript
 // User's email was accidentally changed
 // Restore from version 2
-const previousVersion = await client.userGet({
-  mode: "token",
-  identity: userToken,
-  version: 2
-});
+const previousVersion = await client.getUser("token", userToken, 2);
 
 // Restore the email
-await client.userUpdate({
-  mode: "token",
-  identity: userToken,
-  profile: {
-    email: previousVersion.profile.email
-  }
+await client.updateUser("token", userToken, {
+  email: previousVersion.profile.email
 });
 ```
 
@@ -543,17 +458,10 @@ Analyze how user data changes over time:
 
 ```javascript
 // Get all versions and compare changes
-const versions = await client.userListVersions({
-  mode: "token",
-  identity: userToken
-});
+const versions = await client.listUserVersions("token", userToken);
 
 for (const v of versions.versions) {
-  const record = await client.userGet({
-    mode: "token",
-    identity: userToken,
-    version: v.version
-  });
+  const record = await client.getUser("token", userToken, v.version);
   
   console.log(`Version ${v.version}:`, {
     timestamp: new Date(v.optime * 1000),
@@ -568,11 +476,7 @@ Track changes to application-specific data:
 
 ```javascript
 // Track score changes in a game application
-const versions = await client.appdataListVersions({
-  appname: "gameapp",
-  mode: "token",
-  identity: userToken
-});
+const versions = await client.listAppDataVersions("token", userToken, "gameapp");
 
 // Find when score reached certain milestones
 for (const v of versions.versions) {
