@@ -131,10 +131,10 @@ sequenceDiagram
     PF->>DB: save new values as tokens
     PF-->>GW: masked body
     GW->>LLM: "Summarize the purchases of our customer [PERSON_1]."
-    LLM-->>GW: streamed tool call: execute_sql ... WHERE name = '[PERSON_1]'
+    LLM-->>GW: streamed tool call: execute_sql: SELECT ... FROM crm.customers WHERE name = '[PERSON_1]'
     GW->>PF: answer chunks
     PF-->>GW: chunks with real values
-    GW-->>AG: execute_sql ... WHERE name = 'Michael Johnson'
+    GW-->>AG: execute_sql: SELECT ... FROM crm.customers WHERE name = 'Michael Johnson'
 ```
 
 1. **Request.** The Zero-PII gateway reads the whole request and finds the conversation it belongs to. It loads that conversation's vault from Databunker Pro and masks every user message, assistant message, tool call and tool result in it. New values are tokenized with one `TokenCreateBulk` call, and the masked request goes on to the provider.
