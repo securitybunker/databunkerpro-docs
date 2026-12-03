@@ -251,6 +251,34 @@ Points to plan for:
 - **An untagged file** matches no tag, so a tag-limited role cannot see it. Removing the last tag a role may see hides the file from that role.
 - **A file the role cannot see** returns `404`, not `403`, so its existence is not disclosed.
 
+## Scoping token access by tag
+
+A policy can limit a role to [tokens](/pro/concepts/tokenization#tags) with certain tags using a `tokens.tag.<tag>` resource. Token tags don't belong to users, so these resources start with `tokens`, not `users`. Patterns work too: `tokens.tag.payroll-*` covers every tag starting with `payroll-`.
+
+This policy lets an HR application read and delete tokens tagged `hr`, and nothing else:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "Role": "hr" },
+  "Action": ["TokenGet", "TokenDelete", "BulkListUnlock", "BulkListTokens"],
+  "Resource": ["tokens.tag.hr"]
+}
+```
+
+| Call | Allowed when |
+| --- | --- |
+| `TokenGet`, `BulkListTokens` | The token has at least one permitted tag. The response lists only the permitted tags. |
+| `TokenCreate`, `TokenCreateBulk` | Every tag in the request is permitted. |
+| `TokenDelete`, `BulkDeleteTokens` | The token has at least one permitted tag. The token is deleted with all its tags. |
+
+`tokens`, `tokens.*` and `tokens.tag.*` give access to all tokens, including untagged ones.
+
+Points to plan for:
+
+- **An untagged token** matches no tag, so a tag-limited role cannot see or delete it.
+- **A token the role cannot see** is reported as not found. `BulkListTokens` and `BulkDeleteTokens` skip it.
+
 ## How CRBAC differs from plain RBAC
 
 Static RBAC answers "which endpoints may this role call?". CRBAC additionally evaluates the request itself, so the same role can be allowed or refused depending on runtime context passed in `request_metadata`, and the response can be masked field by field rather than allowed or denied whole.
