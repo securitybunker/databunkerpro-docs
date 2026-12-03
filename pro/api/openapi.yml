@@ -1106,76 +1106,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v2/FileReplaceTags:
-    post:
-      summary: Replace the tags on a file
-      description: |
-        Replaces the complete tag set on a file. The supplied list is authoritative — tags not
-        included are removed. Only the tags that differ are written.
-
-        Tags are lowercased, trimmed and de-duplicated, must match `^[a-z0-9][a-z0-9._-]{0,49}$`,
-        and at most 16 are kept. The caller needs access to all file tags: a role limited by
-        `users.file.<tag>` policies is refused and uses `FileAddTags`, `FileDeleteTags` or
-        `FileRenameTag` instead.
-      tags: [File Storage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [mode, identity, fileuuid, tags]
-              properties:
-                mode:
-                  type: string
-                  enum: [login, token, email, phone, custom]
-                  description: Mode of user identification
-                identity:
-                  type: string
-                  description: User identifier corresponding to the mode
-                fileuuid:
-                  type: string
-                  description: UUID of the file to retag
-                tags:
-                  oneOf:
-                    - type: array
-                      items:
-                        type: string
-                    - type: string
-                  description: The complete replacement tag set — an array or a comma-separated string
-                request_metadata:
-                  type: object
-                  description: Additional metadata for the request
-      responses:
-        '200':
-          description: Tags replaced successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: "ok"
-                  token:
-                    type: string
-                    description: User token that owns the file
-                  fileuuid:
-                    type: string
-                  tags:
-                    type: array
-                    items:
-                      type: string
-                    description: The normalised tag set now stored
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /v2/FileAddTags:
     post:
       summary: Add tags to a file
@@ -1316,8 +1246,8 @@ paths:
     post:
       summary: Rename a tag on a file
       description: |
-        Replaces one tag of a file with another. If the file already has `newtag`, `tag` is just
-        removed. Returns 404 when the file does not have `tag`.
+        Replaces one tag of a file with another. Returns 404 when the file does not have `tag`, and
+        409 when it already has `newtag`.
 
         The caller must be permitted both tags. The new tag is added before the old one is removed.
       tags: [File Storage]
@@ -1375,6 +1305,8 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -3499,6 +3431,179 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/TokenAddTags:
+    post:
+      summary: Add tags to a token
+      description: |
+        Adds the listed tags to a token. Tags the token already has are skipped.
+
+        The caller must be permitted every listed tag. Tags the caller may not see stay on the token
+        and are left out of the response.
+      tags: [Format Preserving Tokenization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, tags]
+              properties:
+                token:
+                  type: string
+                  description: The token UUID or token value
+                tags:
+                  oneOf:
+                    - type: array
+                      items:
+                        type: string
+                    - type: string
+                  description: Tags to add — an array or a comma-separated string, at least one tag
+                request_metadata:
+                  type: object
+                  description: Additional metadata for the request
+      responses:
+        '200':
+          description: Tags added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  tokenuuid:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                    description: The token's tags afterwards, limited to those the caller may see
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/TokenDeleteTags:
+    post:
+      summary: Remove tags from a token
+      description: |
+        Removes the listed tags the token has, possibly all of them. Listed tags the token does not
+        have are ignored.
+
+        The caller must be permitted every listed tag. Removing the last tag a tag-limited role may
+        see hides the token from that role.
+      tags: [Format Preserving Tokenization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, tags]
+              properties:
+                token:
+                  type: string
+                  description: The token UUID or token value
+                tags:
+                  oneOf:
+                    - type: array
+                      items:
+                        type: string
+                    - type: string
+                  description: Tags to remove — an array or a comma-separated string, at least one tag
+                request_metadata:
+                  type: object
+                  description: Additional metadata for the request
+      responses:
+        '200':
+          description: Tags removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  tokenuuid:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                    description: The token's tags afterwards, limited to those the caller may see
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/TokenRenameTag:
+    post:
+      summary: Rename a tag on a token
+      description: |
+        Replaces one tag of a token with another. Returns 404 when the token does not have `tag`, and
+        409 when it already has `newtag`.
+
+        The caller must be permitted both tags. The new tag is added before the old one is removed.
+      tags: [Format Preserving Tokenization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, tag, newtag]
+              properties:
+                token:
+                  type: string
+                  description: The token UUID or token value
+                tag:
+                  type: string
+                  description: The tag to replace
+                newtag:
+                  type: string
+                  description: The tag to put in its place
+                request_metadata:
+                  type: object
+                  description: Additional metadata for the request
+      responses:
+        '200':
+          description: Tag renamed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  tokenuuid:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                    description: The token's tags afterwards, limited to those the caller may see
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
 

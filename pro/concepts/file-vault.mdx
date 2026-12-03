@@ -34,7 +34,6 @@ The storage backend only ever holds ciphertext — the keys live in the vault, n
 | `FileGet` | Retrieve and decrypt a file, by UUID, name or tag |
 | `FileListUserFiles` | List a user's files (metadata only), optionally filtered by tag |
 | `FileAddTags` / `FileDeleteTags` / `FileRenameTag` | Change some of a file's tags |
-| `FileReplaceTags` | Replace a file's whole tag set |
 | `BulkListFilesByTag` | List the files carrying a tag across the tenant (metadata only) |
 | `FileDelete` | Remove a file's object and metadata |
 
@@ -152,8 +151,7 @@ Tags are lowercased, de-duplicated and sorted on write. Each must match `^[a-z0-
 | --- | --- |
 | `FileAddTags` | Adds the listed tags. Tags the file already has are skipped. |
 | `FileDeleteTags` | Removes the listed tags the file has, possibly all of them. Others are ignored. |
-| `FileRenameTag` | Replaces `tag` with `newtag`. If the file already has `newtag`, `tag` is just removed. |
-| `FileReplaceTags` | Replaces the whole set. Tags you leave out are removed. |
+| `FileRenameTag` | Replaces `tag` with `newtag`. Refused with `409` if the file already has `newtag`. |
 
 `FileAddTags` and `FileDeleteTags` take `tags` as an array or a comma-separated string. Each call returns the file's tags afterwards, limited to the ones the caller may see. A call that would leave a file with more than 16 tags is refused, and nothing is stored.
 
@@ -181,7 +179,7 @@ curl -X POST https://databunker.pro/v2/FileRenameTag \
 ```
 
 <Note>
-`FileReplaceTags` requires access to all file tags. A role limited to some tags changes them with `FileAddTags`, `FileDeleteTags` and `FileRenameTag`, which only touch the tags they name.
+A role limited to some tags can use all three calls. They only touch the tags they name, so tags the role may not see are never changed.
 </Note>
 
 ## Delete a file
