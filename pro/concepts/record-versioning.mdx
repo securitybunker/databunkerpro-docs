@@ -341,22 +341,12 @@ console.log("Appdata versions:", versionsResponse.versions);
 // ]
 
 // Step 5: Retrieve a specific version
-const version1 = await client.appdataGet({
-  appname: "mytestapp",
-  mode: "token",
-  identity: userToken,
-  version: 1
-});
+const version1 = await client.getAppData("token", userToken, "mytestapp", 1);
 
 console.log("Version 1 appdata:", version1.appdata);
 // Output: { score: 0, note: "init" }
 
-const version2 = await client.appdataGet({
-  appname: "mytestapp",
-  mode: "token",
-  identity: userToken,
-  version: 2
-});
+const version2 = await client.getAppData("token", userToken, "mytestapp", 2);
 
 console.log("Version 2 appdata:", version2.appdata);
 // Output: { score: 1, note: "update1" }
@@ -398,22 +388,12 @@ versions_response = api.list_app_data_versions("token", user_token, "mytestapp")
 print("Appdata versions:", versions_response["versions"])
 
 # Step 5: Retrieve a specific version
-version1 = api.appdata_get({
-    "appname": "mytestapp",
-    "mode": "token",
-    "identity": user_token,
-    "version": 1
-})
+version1 = api.get_app_data("token", user_token, "mytestapp", version=1)
 
 print("Version 1 appdata:", version1["appdata"])
 # Output: {"score": 0, "note": "init"}
 
-version2 = api.appdata_get({
-    "appname": "mytestapp",
-    "mode": "token",
-    "identity": user_token,
-    "version": 2
-})
+version2 = api.get_app_data("token", user_token, "mytestapp", version=2)
 
 print("Version 2 appdata:", version2["appdata"])
 # Output: {"score": 1, "note": "update1"}
@@ -480,12 +460,7 @@ const versions = await client.listAppDataVersions("token", userToken, "gameapp")
 
 // Find when score reached certain milestones
 for (const v of versions.versions) {
-  const appdata = await client.appdataGet({
-    appname: "gameapp",
-    mode: "token",
-    identity: userToken,
-    version: v.version
-  });
+  const appdata = await client.getAppData("token", userToken, "gameapp", v.version);
   
   if (appdata.appdata.score >= 1000) {
     console.log(`Score milestone reached at version ${v.version}`);
