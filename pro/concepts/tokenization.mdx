@@ -231,7 +231,7 @@ curl -X POST https://databunker.pro/v2/BulkListTokensByTag \
   -H "X-Bunker-Tenant: <tenant-name>" \
   -H "Content-Type: application/json" \
   -d '{ "unlockuuid": "e1f2a3b4-...", "tag": "payments", "limit": 100 }'
-# -> { "status": "ok", "tag": "payments", "tokens": [ { "tokenuuid": "...", "tags": ["payments"], "record": "...", "tokentype": "creditcard", ... }, ... ] }
+# -> { "status": "ok", "tag": "payments", "total": 1, "rows": [ { "tokenuuid": "...", "tags": ["payments"], "record": "...", "tokentype": "creditcard", ... }, ... ] }
 ```
 
 ## Compliance and scale

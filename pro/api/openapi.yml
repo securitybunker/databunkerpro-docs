@@ -1987,7 +1987,10 @@ paths:
                   tag:
                     type: string
                     description: The normalised tag that was queried
-                  tokens:
+                  total:
+                    type: integer
+                    description: Number of rows returned
+                  rows:
                     type: array
                     items:
                       type: object
