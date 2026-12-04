@@ -58,6 +58,7 @@ The `message` field is human-readable. Representative messages per status code:
 | `The unlockuuid value was not found or is not valid` | The [bulk-unlock UUID](/pro/api/authentication#bulk-unlock-uuid) is missing, wrong, or past its 60-second lifetime |
 | `Only the main tenant can use this API` | A [main-tenant-only endpoint](/pro/api/authentication#endpoint-permission-levels) was called by another tenant |
 | `Can not view another tenant account` | `TenantGet` was called for another tenant |
+| `Not authorized to list tokens with this tag` | `BulkListTokensByTag` was called with a tag the role's [`tokens.tag.<tag>` policy](/pro/administration/access-control#scoping-token-access-by-tag) doesn't cover |
 | `Not authorized to use the tag "…"` | The role's [`users.file.<tag>`](/pro/administration/access-control#scoping-file-access-by-tag) or [`tokens.tag.<tag>`](/pro/administration/access-control#scoping-token-access-by-tag) policy doesn't cover a tag in the request |
 
 ### 404 — Not found

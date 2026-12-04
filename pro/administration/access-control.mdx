@@ -235,8 +235,8 @@ This policy lets a reviewer read files awaiting review and move them to `approve
 
 | Call | Allowed when |
 | --- | --- |
-| `FileGet`, `FileListUserFiles` | The file has at least one permitted tag. The response lists only the permitted tags. |
-| `FileGet` with `tag`, `BulkListFilesByTag` | The requested tag is permitted. |
+| `FileGet`, `FileDownload`, `FileListUserFiles` | The file has at least one permitted tag. The response lists only the permitted tags. |
+| `FileGet` or `FileDownload` with `tag`, `BulkListFilesByTag` | The requested tag is permitted. |
 | `FileCreate` | Every tag in the request is permitted. |
 | `FileAddTags`, `FileDeleteTags` | Every listed tag is permitted. |
 | `FileRenameTag` | Both `tag` and `newtag` are permitted. |
@@ -268,6 +268,7 @@ This policy lets an HR application read and delete tokens tagged `hr`, and nothi
 | Call | Allowed when |
 | --- | --- |
 | `TokenGet`, `BulkListTokens` | The token has at least one permitted tag. The response lists only the permitted tags. |
+| `BulkListTokensByTag` | The requested tag is permitted. The response lists only the permitted tags. |
 | `TokenCreate`, `TokenCreateBulk` | Every tag in the request is permitted. |
 | `TokenDelete`, `BulkDeleteTokens` | The token has at least one permitted tag. The token is deleted with all its tags. |
 | `TokenAddTags`, `TokenDeleteTags` | The token has at least one permitted tag, and every listed tag is permitted. |

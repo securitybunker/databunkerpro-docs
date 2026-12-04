@@ -197,14 +197,14 @@ curl -X POST http://localhost:3000/v2/FileListUserFiles \
 
 ## Step 5: Retrieve a file
 
-Retrieve a file by its `fileuuid`, taken from the `FileCreate` response or from the listing above. The decrypted content comes back base64-encoded in `filedata`:
+Retrieve a file by its `fileuuid`, taken from the `FileCreate` response or from the listing above. With `"full": true`, the decrypted content comes back base64-encoded in `filedata`; without it, only the metadata:
 
 ```bash
 curl -X POST http://localhost:3000/v2/FileGet \
   -H "X-Bunker-Token: DEMO" \
   -H "Content-Type: application/json" \
   -d '{"mode":"email","identity":"john@example.com",
-       "fileuuid":"dc42ae8d-0789-ea5a-f29b-1dbcac0fe321"}'
+       "fileuuid":"dc42ae8d-0789-ea5a-f29b-1dbcac0fe321","full":true}'
 ```
 
 ```json
@@ -220,14 +220,14 @@ curl -X POST http://localhost:3000/v2/FileGet \
 }
 ```
 
-To download the decrypted bytes directly instead of base64 inside JSON, add `"raw": true`. The response carries the original MIME type and a `Content-Disposition` header:
+To download the decrypted bytes directly instead of base64 inside JSON, call `FileDownload`. The response carries the original MIME type and a `Content-Disposition` header:
 
 ```bash
-curl -X POST http://localhost:3000/v2/FileGet \
+curl -X POST http://localhost:3000/v2/FileDownload \
   -H "X-Bunker-Token: DEMO" \
   -H "Content-Type: application/json" \
   -d '{"mode":"email","identity":"john@example.com",
-       "fileuuid":"dc42ae8d-0789-ea5a-f29b-1dbcac0fe321","raw":true}' \
+       "fileuuid":"dc42ae8d-0789-ea5a-f29b-1dbcac0fe321"}' \
   -o passport-downloaded.jpg
 ```
 

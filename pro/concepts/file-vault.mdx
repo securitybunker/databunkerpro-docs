@@ -31,7 +31,8 @@ The storage backend only ever holds ciphertext — the keys live in the vault, n
 | Endpoint | Purpose |
 | --- | --- |
 | `FileCreate` | Store an encrypted file for a user, optionally with tags |
-| `FileGet` | Retrieve and decrypt a file, by UUID, name or tag |
+| `FileGet` | Get a file's metadata, by UUID, name or tag; with `full`, its content too |
+| `FileDownload` | Download the decrypted file, by UUID, name or tag |
 | `FileListUserFiles` | List a user's files (metadata only), optionally filtered by tag |
 | `FileAddTags` / `FileDeleteTags` / `FileRenameTag` | Change some of a file's tags |
 | `BulkListFilesByTag` | List the files carrying a tag across the tenant (metadata only) |
@@ -74,7 +75,7 @@ If the same content is uploaded again for the same user, no new object is writte
 
 ## Retrieve a file
 
-Select a file by `fileuuid` (preferred) or by `filename` — when selecting by name, the most recently created file with that name is returned. By default the content comes back as a base64-encoded `filedata` field:
+Select a file by `fileuuid` (preferred), by `filename` or by `tag`. A name or a tag selects the newest matching file. `FileGet` returns the file's metadata; add `"full": true` to get the content too, as a base64-encoded `filedata` field:
 
 ```bash
 curl -X POST https://databunker.pro/v2/FileGet \
@@ -84,7 +85,8 @@ curl -X POST https://databunker.pro/v2/FileGet \
   -d '{
     "mode": "email",
     "identity": "user@example.com",
-    "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "full": true
   }'
 ```
 
@@ -95,11 +97,27 @@ curl -X POST https://databunker.pro/v2/FileGet \
   "filename": "passport.pdf",
   "mimetype": "application/pdf",
   "size": 20481,
+  "tags": ["kyc"],
   "filedata": "JVBERi0xLjQKJ..."
 }
 ```
 
-For direct downloads, set `"raw": true` to receive the decrypted bytes with the appropriate `Content-Type` and `Content-Disposition` headers instead of a JSON envelope.
+Without `full`, the response has no `filedata`, and the stored file is not read or decrypted.
+
+`FileDownload` takes the same selectors and returns the decrypted bytes instead of JSON, with the file's `Content-Type` and a `Content-Disposition` header carrying its name:
+
+```bash
+curl -X POST https://databunker.pro/v2/FileDownload \
+  -H "X-Bunker-Token: <access-token>" \
+  -H "X-Bunker-Tenant: <tenant-name>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "email",
+    "identity": "user@example.com",
+    "fileuuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  }' \
+  -o passport.pdf
+```
 
 ## List a user's files
 

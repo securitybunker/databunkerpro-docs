@@ -209,7 +209,7 @@ curl -X POST https://databunker.pro/v2/BulkListTokens \
     "unlockuuid": "e1f2a3b4-...",
     "tokens": ["550e8400-e29b-41d4-a716-446655440000", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"]
   }'
-# -> { "status": "ok", "rows": [ { "tokenuuid": "...", "tokenbase": "...", "record": "...", "tokentype": "creditcard" }, ... ] }
+# -> { "status": "ok", "total": 2, "rows": [ { "tokenuuid": "...", "tokenbase": "...", "tags": [], "record": "...", "tokentype": "creditcard", ... }, ... ] }
 
 # 3. Delete tokens
 curl -X POST https://databunker.pro/v2/BulkDeleteTokens \
@@ -221,6 +221,17 @@ curl -X POST https://databunker.pro/v2/BulkDeleteTokens \
     "tokens": ["550e8400-e29b-41d4-a716-446655440000", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"]
   }'
 # -> { "status": "ok", "total": 2 }
+```
+
+To read the tokens carrying a tag without knowing them in advance, call `BulkListTokensByTag` with the `unlockuuid` and a `tag`. It returns the same fields as `BulkListTokens`, values included, a page at a time: `offset` and `limit` default to 0 and 10, and a page holds at most 100 tokens. Expired tokens are skipped.
+
+```bash
+curl -X POST https://databunker.pro/v2/BulkListTokensByTag \
+  -H "X-Bunker-Token: <access-token>" \
+  -H "X-Bunker-Tenant: <tenant-name>" \
+  -H "Content-Type: application/json" \
+  -d '{ "unlockuuid": "e1f2a3b4-...", "tag": "payments", "limit": 100 }'
+# -> { "status": "ok", "tag": "payments", "tokens": [ { "tokenuuid": "...", "tags": ["payments"], "record": "...", "tokentype": "creditcard", ... }, ... ] }
 ```
 
 ## Compliance and scale
