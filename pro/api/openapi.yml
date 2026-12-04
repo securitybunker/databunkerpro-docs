@@ -949,9 +949,9 @@ paths:
     post:
       summary: Get a user file
       description: |
-        Returns the decrypted content of a user file. The file is selected by `fileuuid` (preferred) or by `filename`. When selecting by `filename`, the most recently created file with that name is returned. At least one of `fileuuid` or `filename` is required.
+        Returns the metadata of a user file, and its decrypted content with `full`. The file is selected by `fileuuid` (preferred), `filename` or `tag`; a name or a tag selects the newest matching file. One of them is required.
 
-        By default the content is returned as a base64-encoded `filedata` field inside a JSON response. Set `raw` to `true` to receive the decrypted bytes directly with the appropriate `Content-Type` and `Content-Disposition` headers (useful for direct downloads).
+        With `full`, the content is returned base64-encoded in `filedata`. Without it, the stored file is not read or decrypted. To get the bytes directly, use `FileDownload`.
       tags: [File Storage]
       requestBody:
         required: true
@@ -974,9 +974,12 @@ paths:
                 filename:
                   type: string
                   description: Name of the file to retrieve (resolves to the most recent file with this name)
-                raw:
+                tag:
+                  type: string
+                  description: Select the newest of the user's files carrying this tag
+                full:
                   type: boolean
-                  description: If true, return the raw decrypted bytes instead of a base64 JSON response
+                  description: If true, also return the decrypted content in `filedata`
                 request_metadata:
                   type: object
                   description: Additional metadata for the request
@@ -1014,12 +1017,58 @@ paths:
                   filedata:
                     type: string
                     format: byte
-                    description: Base64-encoded file content
+                    description: Base64-encoded file content, returned only with `full`
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/FileDownload:
+    post:
+      summary: Download a user file
+      description: |
+        Returns the decrypted bytes of a user file, with its `Content-Type` and a `Content-Disposition`
+        header carrying its name. The file is selected like in `FileGet`.
+      tags: [File Storage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode, identity]
+              properties:
+                mode:
+                  type: string
+                  enum: [login, token, email, phone, custom]
+                  description: Mode of user identification
+                identity:
+                  type: string
+                  description: User identifier corresponding to the mode
+                fileuuid:
+                  type: string
+                  description: Unique identifier of the file (preferred)
+                filename:
+                  type: string
+                  description: Name of the file (resolves to the most recent file with this name)
+                tag:
+                  type: string
+                  description: Select the newest of the user's files carrying this tag
+                request_metadata:
+                  type: object
+                  description: Additional metadata for the request
+      responses:
+        '200':
+          description: The decrypted file
+          content:
             application/octet-stream:
               schema:
                 type: string
                 format: binary
-                description: Raw decrypted file content (returned when raw is true)
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -1818,7 +1867,7 @@ paths:
   /v2/BulkListTokens:
     post:
       summary: List tokens in bulk
-      description: Lists tokens using the bulk unlock mechanism
+      description: Returns the values of the given tokens. Expired tokens and tokens the caller may not see are skipped.
       tags: [Bulk Operations]
       requestBody:
         required: true
@@ -1836,7 +1885,7 @@ paths:
                   minItems: 1
                   items:
                     type: string
-                  description: Array of token UUIDs to retrieve
+                  description: Token UUIDs or format-preserving tokens to retrieve
                 request_metadata:
                   type: object
                   description: Additional metadata for the request
@@ -1851,6 +1900,9 @@ paths:
                   status:
                     type: string
                     example: "ok"
+                  total:
+                    type: integer
+                    description: Number of rows returned
                   rows:
                     type: array
                     items:
@@ -1861,13 +1913,110 @@ paths:
                           description: UUID of the token
                         tokenbase:
                           type: string
-                          description: The token value
+                          description: Format-preserving token, for types that have one
+                        tags:
+                          type: array
+                          items:
+                            type: string
+                          description: The token's tags, limited to those the caller may see
                         record:
                           type: string
                           description: The original sensitive data
                         tokentype:
                           type: string
                           description: Type of the token (e.g., creditcard, email)
+                        creationtime:
+                          type: integer
+                        lastusedtime:
+                          type: integer
+                        slidingtime:
+                          type: integer
+                        finaltime:
+                          type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/BulkListTokensByTag:
+    post:
+      summary: List tokens by tag
+      description: |
+        Returns the tokens carrying a tag, with their values, a page at a time. Requires an
+        `unlockuuid` from `BulkListUnlock`. Expired tokens are skipped. A role limited by
+        `tokens.tag.<tag>` policies may list only the tags it is permitted.
+      tags: [Bulk Operations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unlockuuid, tag]
+              properties:
+                unlockuuid:
+                  type: string
+                  description: UUID from bulk list unlock
+                tag:
+                  type: string
+                  description: The tag to filter on. A single tag only.
+                offset:
+                  type: integer
+                  default: 0
+                  description: Offset for pagination
+                limit:
+                  type: integer
+                  default: 10
+                  description: Tokens per page, at most 100
+                request_metadata:
+                  type: object
+                  description: Additional metadata for the request
+      responses:
+        '200':
+          description: Tokens listed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  tag:
+                    type: string
+                    description: The normalised tag that was queried
+                  tokens:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tokenuuid:
+                          type: string
+                          description: UUID of the token
+                        tokenbase:
+                          type: string
+                          description: Format-preserving token, for types that have one
+                        tags:
+                          type: array
+                          items:
+                            type: string
+                          description: The token's tags, limited to those the caller may see
+                        record:
+                          type: string
+                          description: The original sensitive data
+                        tokentype:
+                          type: string
+                          description: Type of the token (e.g., creditcard, email)
+                        creationtime:
+                          type: integer
+                        lastusedtime:
+                          type: integer
+                        slidingtime:
+                          type: integer
+                        finaltime:
+                          type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
