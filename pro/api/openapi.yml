@@ -4351,7 +4351,10 @@ paths:
   /v2/RoleUpdate:
     post:
       summary: Update role
-      description: Updates an existing role
+      description: |
+        Renames a role or changes its description. A rename is refused with `409` when another role
+        has the new name, or when a policy refers to the old or the new name. Update or delete those
+        policies first. Changing only `roledesc` always works.
       tags: [Role Management]
       requestBody:
         required: true
@@ -4384,6 +4387,12 @@ paths:
                   status:
                     type: string
                     example: "ok"
+                  roleid:
+                    type: integer
+                    description: ID of the role
+                  rolename:
+                    type: string
+                    description: Current name of the role
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -4391,7 +4400,14 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: The new name is taken, or a policy refers to the old or the new name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                status: error
+                message: "The role name is used in policies: hr-read, hr-write"
         '500':
           $ref: '#/components/responses/InternalError'
 

@@ -80,6 +80,8 @@ The `message` field is human-readable. Representative messages per status code:
 | ------------------------------------------------- | ---------------------------------------------------------- |
 | `Duplicate index: email` | Another user already holds this unique index value (email/phone/login/custom) |
 | `The role record already exists` | Create called with a name that is already taken |
+| `The role name already used` | `RoleUpdate` tried to rename a role to a name another role has |
+| `The role name is used in policies: …` | `RoleUpdate` tried to rename a role that the listed policies refer to, by its old or new name. Update or delete those policies first |
 | `Duplicate tenant name` | Tenant name already in use |
 | `This user request is closed` | Approve/cancel called on a request that is no longer open |
 | `The same file is already stored with different tags` | `FileCreate` re-uploaded the same content with other tags. Change the tags of the existing file instead |
