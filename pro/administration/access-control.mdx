@@ -282,6 +282,13 @@ Points to plan for:
 - **Tags a role may not see** stay on the token and are left out of its responses. `TokenAddTags`, `TokenDeleteTags` and `TokenRenameTag` never touch them.
 - **A token the role cannot see** is reported as not found. `BulkListTokens` and `BulkDeleteTokens` skip it.
 
+## Role names in policies
+
+Policies refer to roles by name, in `Principal.Role`, in `${…:role/<name>}` expressions and in `*_role_name` conditions.
+
+- **An unknown role matches nobody.** A policy can name a role that doesn't exist yet. It applies to no one until a role with that name is created.
+- **A role that a policy refers to can't be renamed.** `RoleUpdate` returns `409` and lists the policies that use the old or the new name, so a rename never changes who a policy applies to. To rename such a role, create the new role, update the policies, move the users to it, then delete the old role.
+
 ## How CRBAC differs from plain RBAC
 
 Static RBAC answers "which endpoints may this role call?". CRBAC additionally evaluates the request itself, so the same role can be allowed or refused depending on runtime context passed in `request_metadata`, and the response can be masked field by field rather than allowed or denied whole.
