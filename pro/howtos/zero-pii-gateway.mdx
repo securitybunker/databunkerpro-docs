@@ -70,7 +70,18 @@ The tool is a simple MCP server for BigQuery. It offers the BigQuery tools of Go
 - `crm.customers`: names, emails, phone numbers and addresses, the personal data
 - `sales.orders`: products, amounts, dates and status, the business data
 
-The server listens on `http://127.0.0.1:3005/mcp`. The agent does not call it directly: it goes through agentgateway's MCP route.
+The server listens on `http://127.0.0.1:3005/mcp`. The agent does not call it directly: its MCP config, `mcp.json`, points at agentgateway's MCP route on port 4000:
+
+```json
+{
+  "mcpServers": {
+    "bigquery": {
+      "type": "http",
+      "url": "http://localhost:4000/mcp"
+    }
+  }
+}
+```
 
 ### agentgateway
 
@@ -124,18 +135,7 @@ export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
 claude --mcp-config mcp.json
 ```
 
-`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` gives Claude Code the BigQuery tools through agentgateway's MCP route, not the server's own address:
-
-```json
-{
-  "mcpServers": {
-    "bigquery": {
-      "type": "http",
-      "url": "http://localhost:4000/mcp"
-    }
-  }
-}
-```
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` is the MCP config from [The BigQuery MCP server](#the-bigquery-mcp-server).
 
 ## One request through the Zero-PII gateway
 
