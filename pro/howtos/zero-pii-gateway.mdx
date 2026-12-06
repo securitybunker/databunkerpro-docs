@@ -185,20 +185,6 @@ Each conversation has its own vault, so `[PERSON_1]` means one person in one con
 
 The vault lives in Databunker Pro, as in [Tokenize LLM prompts](/pro/howtos/tokenize-llm-prompts#how-it-works): one token per value with `unique: true` and a sliding expiry, and a session file that maps the conversation's placeholders to token UUIDs. API gateway and Zero-PII gateway instances keep no state between requests, so you can restart or scale them, and a conversation continues on any instance.
 
-## Telling the model about placeholders
-
-A model that sees `[PERSON_1]` may say the name is "redacted", or refuse to put a placeholder into SQL. The Zero-PII gateway adds a short note at the end of the system prompt:
-
-```
-Privacy note: personal data in this conversation is replaced with placeholders such as
-[PERSON_1] or [EMAIL_1]. The user and the tools see the real values: each placeholder you
-write is replaced with its value before it reaches them. Treat a placeholder as the value
-itself and copy it exactly, brackets included, in answers and in tool arguments (SQL, code,
-commands). Do not say that values are masked, redacted or hidden.
-```
-
-The note goes after the agent's own system blocks, so the agent's prompt-cache breakpoints stay valid. The agent's own system prompt is not masked by default: it holds the agent's instructions, and some providers validate parts of it.
-
 ## Failure handling
 
 The API gateway is configured to **fail closed**: if the Zero-PII gateway is not reachable, the model request is rejected instead of being sent unmasked. If Databunker Pro is not reachable, the Zero-PII gateway cannot load or save the vault, and the request fails the same way.
