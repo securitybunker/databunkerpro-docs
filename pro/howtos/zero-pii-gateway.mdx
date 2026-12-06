@@ -104,14 +104,22 @@ binds:
 Then point the agent at agentgateway. For Claude Code:
 
 ```bash
-ANTHROPIC_BASE_URL=http://localhost:4000 CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 \
-  claude --mcp-config mcp.json
+export ANTHROPIC_BASE_URL=http://localhost:4000
+export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
+claude --mcp-config mcp.json
 ```
 
 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` lists agentgateway's MCP route:
 
 ```json
-{ "mcpServers": { "bigquery": { "type": "http", "url": "http://localhost:4000/mcp" } } }
+{
+  "mcpServers": {
+    "bigquery": {
+      "type": "http",
+      "url": "http://localhost:4000/mcp"
+    }
+  }
+}
 ```
 
 ## One request through the Zero-PII gateway
