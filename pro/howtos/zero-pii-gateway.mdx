@@ -59,13 +59,13 @@ flowchart LR
 
 The API gateway sends each model request to the Zero-PII gateway before forwarding it, and each answer before returning it. The MCP route does not go through the Zero-PII gateway: tool calls carry real values, and stay between the agent and your own tools.
 
-## Example: agentgateway with a BigQuery MCP server
+## Example: agentgateway
 
-The example has three parts: a BigQuery MCP server as the agent's tool, agentgateway in front of the model and the tool, and Claude Code as the agent.
+The example has three parts: an MCP server as the agent's tool, agentgateway in front of the model and the tool, and Claude Code as the agent.
 
-### The BigQuery MCP server
+### The MCP server
 
-The tool is a simple MCP server for BigQuery. It offers the BigQuery tools of Google's MCP Toolbox: `list_dataset_ids`, `list_table_ids`, `get_table_info` and `execute_sql`. It holds two sample tables:
+The tool can be any MCP server. This example uses a simple one for BigQuery, with the BigQuery tools of Google's MCP Toolbox: `list_dataset_ids`, `list_table_ids`, `get_table_info` and `execute_sql`. It holds two sample tables:
 
 - `crm.customers`: names, emails, phone numbers and addresses, the personal data
 - `sales.orders`: products, amounts, dates and status, the business data
@@ -135,7 +135,7 @@ export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
 claude --mcp-config mcp.json
 ```
 
-`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` is the MCP config from [The BigQuery MCP server](#the-bigquery-mcp-server).
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` is the MCP config from [The MCP server](#the-mcp-server).
 
 ## One request through the Zero-PII gateway
 
