@@ -61,6 +61,32 @@ The API gateway sends each model request to the Zero-PII gateway before forwardi
 
 ## Example: agentgateway
 
+The example has three parts: an MCP server as the agent's tool, agentgateway in front of the model and the tool, and Claude Code as the agent.
+
+### The MCP server
+
+The tool can be any MCP server. This example uses a simple one for BigQuery, with the BigQuery tools of Google's MCP Toolbox: `list_dataset_ids`, `list_table_ids`, `get_table_info` and `execute_sql`. It holds two sample tables:
+
+- `crm.customers`: names, emails, phone numbers and addresses, the personal data
+- `sales.orders`: products, amounts, dates and status, the business data
+
+The server listens on `http://127.0.0.1:3005/mcp`. The agent does not call it directly: it goes through agentgateway's MCP route on port 4000.
+
+The following `mcp.json` is the MCP config file for Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "bigquery": {
+      "type": "http",
+      "url": "http://localhost:4000/mcp"
+    }
+  }
+}
+```
+
+### agentgateway
+
 [agentgateway](https://agentgateway.dev/) is an open-source gateway for AI agents, with LLM and MCP routes in one place. Its `extProc` policy sends the LLM route through the Zero-PII gateway, with no change to agentgateway itself:
 
 ```yaml
@@ -101,7 +127,9 @@ binds:
 - **`extProc`** calls the Zero-PII gateway for every request and every streamed answer on this route. The MCP route has no `extProc`, so tool calls pass through with real values.
 - **`failureMode: failClosed`** rejects the request if the Zero-PII gateway is down.
 
-Then point the agent at agentgateway. For Claude Code:
+### Claude Code
+
+Point the agent at agentgateway and load the MCP config:
 
 ```bash
 export ANTHROPIC_BASE_URL=http://localhost:4000
@@ -109,18 +137,7 @@ export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
 claude --mcp-config mcp.json
 ```
 
-`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` lists agentgateway's MCP route:
-
-```json
-{
-  "mcpServers": {
-    "bigquery": {
-      "type": "http",
-      "url": "http://localhost:4000/mcp"
-    }
-  }
-}
-```
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` keeps Claude Code to request fields agentgateway already knows. `mcp.json` is the MCP config from [The MCP server](#the-mcp-server).
 
 ## One request through the Zero-PII gateway
 
