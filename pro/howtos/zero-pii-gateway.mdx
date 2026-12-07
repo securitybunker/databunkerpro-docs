@@ -204,6 +204,21 @@ sequenceDiagram
 
 A follow-up question in the same conversation, such as "What was the day of his last purchase?", uses the same vault: Michael Johnson is still `[PERSON_1]`.
 
+## One session from prompt to tool
+
+The session starts with the user's prompt and continues through every MCP call. Values that tools return go into the same vault as values the user typed, so a placeholder means the same value whoever brought it in:
+
+| Step | Source | Vault |
+| --- | --- | --- |
+| 1 | The user types `Michael Johnson` | adds `[PERSON_1]` |
+| 2 | The customer row from BigQuery | adds `[ID_NUMBER_1]`, `[EMAIL_1]`, `[PHONE_1]`; the name in the row is `[PERSON_1]` again |
+| 3 | The model writes `customer_id = '[ID_NUMBER_1]'` | restores `C-1003` in the tool call |
+| 4 | A follow-up question, or the same session resumed later | `[PERSON_1]` again |
+
+The user never typed `C-1003`: it came from a tool, got its placeholder on the way to the model, and went back to the next tool as the real value. The model can chain tool calls on values it has never seen.
+
+Placeholders are not unique across sessions: every session numbers its own from `[PERSON_1]`, so `[PERSON_1]` in one session and `[PERSON_1]` in another can be different people. Tokens are unique: with `unique: true`, a value keeps one token in Databunker Pro across all sessions, and each session file maps its own placeholders to it.
+
 ## Conversations and sessions
 
 Each conversation has its own vault, so `[PERSON_1]` means one person in one conversation and nothing outside it. The Zero-PII gateway finds the conversation from the agent's session header, or from the session id in the request metadata. Without either, the first user message identifies it.
