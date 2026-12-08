@@ -218,7 +218,11 @@ if (r.profile.age !== undefined) {
 
 ## Scoping file access by tag
 
-A policy can limit a role to files carrying certain [tags](/pro/concepts/file-vault#tag-files) with a `users.file.<tag>` resource. Patterns work too: `users.file.kyc-*` covers every tag starting with `kyc-`, and `users.file.*` covers all tags.
+A policy can limit a role to files carrying certain [tags](/pro/concepts/file-vault#tag-files) with a `users.file.tag.<tag>` resource. Patterns work too: `users.file.tag.kyc-*` covers every tag starting with `kyc-`, and `users.file.tag.*` covers all tags.
+
+<Warning>
+The older form without `tag`, such as `users.file.pending-review`, still works but is deprecated and will be removed. Use `users.file.tag.<tag>` in new policies and update existing ones.
+</Warning>
 
 This policy lets a reviewer read files awaiting review and move them to `approved`, and nothing else:
 
@@ -227,7 +231,7 @@ This policy lets a reviewer read files awaiting review and move them to `approve
   "Effect": "Allow",
   "Principal": { "Role": "kyc-reviewer" },
   "Action": ["FileGet", "FileListUserFiles", "FileRenameTag"],
-  "Resource": ["users.file.pending-review", "users.file.approved"]
+  "Resource": ["users.file.tag.pending-review", "users.file.tag.approved"]
 }
 ```
 
@@ -242,7 +246,7 @@ This policy lets a reviewer read files awaiting review and move them to `approve
 | `FileRenameTag` | Both `tag` and `newtag` are permitted. |
 | `FileDelete` | The file has at least one permitted tag. The file is deleted with all its tags. |
 
-A role has **access to all file tags** when its policy names no `users.file.<tag>` resource, or only `users.file.*`. A role limited by group alone, with `users.group.<name>`, keeps it. When a policy combines tag and group resources, both limits apply.
+A role has **access to all file tags** when its policy names no `users.file.tag.<tag>` resource, or only `users.file.*` or `users.file.tag.*`. A role limited by group alone, with `users.group.<name>`, keeps it. When a policy combines tag and group resources, both limits apply.
 
 Points to plan for:
 
