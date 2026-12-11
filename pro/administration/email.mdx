@@ -37,6 +37,10 @@ kubectl create secret generic my-smtp-secret \
 Create `my-values.yaml`:
 
 ```yaml
+config:
+  smtpSecret:
+    name: my-smtp-secret  # mounted as a file, read through SMTP_PASS_FILE
+
 extraEnv:
   - name: SMTP_SERVER
     value: smtp.your-company.com
@@ -46,11 +50,6 @@ extraEnv:
     value: user@your-company.com
   - name: SMTP_SENDER
     value: bot@your-company.com
-  - name: SMTP_PASS
-    valueFrom:
-      secretKeyRef:
-        name: my-smtp-secret
-        key: password
 ```
 
 Apply it, keeping your existing settings (requires Helm 3.14 or later):
@@ -70,14 +69,27 @@ kubectl rollout restart deployment/databunkerpro
 </Tab>
 <Tab title="Docker Compose">
 
-In your `docker-compose-*` directory, add the settings to `.env/databunker.env`:
+In your `docker-compose-*` directory, save the password to a file. The container runs as user ID `1000`, which must be able to read it:
+
+```sh
+printf '%s' 'your-smtp-password' > .env/smtp-pass
+```
+
+Mount the file in the `databunkerpro` service in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - ./.env/smtp-pass:/run/secrets/smtp-pass:ro
+```
+
+Add the settings to `.env/databunker.env`:
 
 ```sh
 SMTP_SERVER=smtp.your-company.com
 SMTP_PORT=587
 SMTP_USER=user@your-company.com
 SMTP_SENDER=bot@your-company.com
-SMTP_PASS=your-smtp-password
+SMTP_PASS_FILE=/run/secrets/smtp-pass
 ```
 
 Then apply the changes:
