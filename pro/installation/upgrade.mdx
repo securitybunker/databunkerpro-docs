@@ -10,11 +10,38 @@ description: Upgrade Databunker Pro with Docker Compose or Helm, check that it w
 
 ## Before you upgrade
 
-1. **Back up the database and the wrapping key.** See [Backup and recovery](/pro/administration/backup-and-recovery).
-2. **Note your current version**, in case you need to go back. It is on the `Databunkerpro version` line in the logs.
-3. **Try it on a test vault first**, using a copy of your database.
+1. **Back up the database.** See [Backup and recovery](/pro/administration/backup-and-recovery).
+2. **Back up the [wrapping key](#back-up-the-wrapping-key).** An upgrade does not change it, but without it your data cannot be decrypted.
+3. **Note your current version**, in case you need to go back. It is on the `Databunkerpro version` line in the logs.
+4. **Try it on a test vault first**, using a copy of your database.
 
 Expect a short interruption while Databunker Pro restarts.
+
+### Back up the wrapping key
+
+<Tabs>
+<Tab title="Docker Compose">
+
+Run this in your `docker-compose-*` directory. The file also contains your database and Redis passwords:
+
+```sh
+install -m 600 .env/databunker.env ~/databunker.env.backup
+```
+
+</Tab>
+<Tab title="Kubernetes">
+
+```sh
+(umask 077; kubectl get secret databunkerpro-wrapping-key \
+  -o jsonpath='{.data.wrapping-key}' | base64 -d > wrapping-key.backup)
+```
+
+If you set `config.existingSecret.name`, use that secret's name instead.
+
+</Tab>
+</Tabs>
+
+Check that the backup is not empty, store it in your secret manager, then delete the file. Keep it separate from the database backup: together they give access to all your data.
 
 ## Upgrade
 
