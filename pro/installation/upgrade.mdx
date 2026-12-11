@@ -1,0 +1,156 @@
+---
+title: Upgrade Databunker Pro
+sidebarTitle: Upgrade
+description: Upgrade Databunker Pro with Docker Compose or Helm, check that it worked, and go back if it did not.
+---
+
+<Warning>
+**MySQL and Oracle:** contact support before upgrading. Their database tables are not upgraded automatically yet.
+</Warning>
+
+## Before you upgrade
+
+1. **Back up the database.** See [Backup and recovery](/pro/administration/backup-and-recovery).
+2. **Back up the [wrapping key](#back-up-the-wrapping-key).** An upgrade does not change it, but without it your data cannot be decrypted.
+3. **Note your current version**, in case you need to go back. It is on the `Databunkerpro version` line in the logs.
+4. **Try it on a test vault first**, using a copy of your database.
+
+Expect a short interruption while Databunker Pro restarts.
+
+### Back up the wrapping key
+
+<Tabs>
+<Tab title="Docker Compose">
+
+Run this in your `docker-compose-*` directory. The file also contains your database and Redis passwords:
+
+```sh
+install -m 600 .env/databunker.env ~/databunker.env.backup
+```
+
+</Tab>
+<Tab title="Kubernetes">
+
+```sh
+(umask 077; kubectl get secret databunkerpro-wrapping-key \
+  -o jsonpath='{.data.wrapping-key}' | base64 -d > wrapping-key.backup)
+```
+
+If you set `config.existingSecret.name`, use that secret's name instead.
+
+</Tab>
+</Tabs>
+
+Check that the backup is not empty, store it in your secret manager, then delete the file. Keep it separate from the database backup: together they give access to all your data.
+
+## Upgrade
+
+<Tabs>
+<Tab title="Docker Compose">
+
+Run this in your `docker-compose-*` directory:
+
+```sh
+docker compose pull databunkerpro
+docker compose up -d databunkerpro
+```
+
+This upgrades to the latest version. To use a fixed version, first change the image in `docker-compose.yml`:
+
+```yaml
+    image: securitybunker/databunkerpro:0.14.39
+```
+
+<Warning>
+Do not run `hard-reset.sh` or `docker compose down -v`. Both delete your database. Do not run `generate-env-files.sh` again either, as it replaces your wrapping key.
+</Warning>
+
+</Tab>
+<Tab title="Kubernetes">
+
+Save your current settings:
+
+```sh
+helm get values databunkerpro -o yaml > my-values.yaml
+```
+
+Choose the Databunker Pro version in `my-values.yaml`. Without this, the chart runs the latest version, so any pod restart can upgrade it:
+
+```yaml
+image:
+  tag: "0.14.39"
+```
+
+Then upgrade (requires Helm 3.14 or later):
+
+```sh
+helm repo update
+helm upgrade databunkerpro databunkerpro/databunkerpro \
+  --reset-then-reuse-values -f my-values.yaml
+```
+
+<Note>
+`my-values.yaml` can contain passwords. Do not commit it to Git.
+</Note>
+
+</Tab>
+</Tabs>
+
+## Check that it worked
+
+1. Check the logs. They should show the new version and no errors:
+
+   <Tabs>
+   <Tab title="Docker Compose">
+
+   ```sh
+   docker compose logs --tail 50 databunkerpro
+   ```
+
+   </Tab>
+   <Tab title="Kubernetes">
+
+   ```sh
+   kubectl logs deployment/databunkerpro --tail 50
+   ```
+
+   </Tab>
+   </Tabs>
+
+2. Read a user you know exists:
+
+   ```sh
+   curl -X POST http://localhost:3000/v2/UserGet \
+     -H "X-Bunker-Token: YOUR-ROOT-TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{"mode":"email","identity":"known@example.com"}'
+   ```
+
+3. If you use tokenization, read a known token with `TokenGet` too.
+
+<Warning>
+**If you see the setup page instead of your vault, do not complete the setup.** Databunker Pro cannot find your data, usually because it is connected to the wrong database. Check the database host and name.
+</Warning>
+
+## Go back to the previous version
+
+<Tabs>
+<Tab title="Docker Compose">
+
+Set the previous version in `docker-compose.yml`, then run `docker compose up -d databunkerpro`.
+
+</Tab>
+<Tab title="Kubernetes">
+
+If your previous release used a fixed `image.tag`:
+
+```sh
+helm rollback databunkerpro
+```
+
+If it used `latest`, a rollback would start the newest version again. Set `image.tag` to the previous version and run the upgrade command instead.
+
+</Tab>
+</Tabs>
+
+If the previous version does not work with the upgraded database, [restore your backup](/pro/administration/backup-and-recovery#restoring). Anything saved since the backup is lost.

@@ -37,7 +37,8 @@
                   "pro/installation/generate-admin-credentials",
                   "pro/installation/unattended-installation",
                   "pro/installation/oracle-database",
-                  "pro/installation/production-checklist"
+                  "pro/installation/production-checklist",
+                  "pro/installation/upgrade"
                 ]
               },
               {
