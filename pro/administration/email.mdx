@@ -1,0 +1,102 @@
+---
+title: Email (SMTP)
+description: Connect Databunker Pro to your mail server, and keep the SMTP password out of your configuration files.
+---
+
+Databunker Pro sends email through your own SMTP server: one-time login codes for users, and alerts about data subject requests to the address in `ADMIN_EMAIL`. Without SMTP settings, no email is sent.
+
+## Settings
+
+Use either the environment variable or the setting in the `smtp` section of `databunker.yaml`. The environment variable wins if both are set.
+
+| Environment variable | `databunker.yaml` | Description |
+| --- | --- | --- |
+| `SMTP_SERVER` | `server` | Mail server hostname |
+| `SMTP_PORT` | `port` | Mail server port, usually `587` |
+| `SMTP_USER` | `user` | Login name. Also used as the envelope sender, so it must be an email address your mail server accepts. |
+| `SMTP_PASS` | `pass` | Password |
+| `SMTP_PASS_FILE` | — | Path to a file holding the password. Takes precedence over `SMTP_PASS` and `pass`. |
+| `SMTP_SENDER` | `sender` | Address shown in the `From` header |
+
+<Note>
+`SMTP_PASS_FILE` requires Databunker Pro 0.14.38 or later. On earlier versions, use `SMTP_PASS`.
+</Note>
+
+## Configure
+
+<Tabs>
+<Tab title="Kubernetes">
+
+Store the password in a Kubernetes secret, in the namespace where Databunker Pro runs:
+
+```sh
+kubectl create secret generic my-smtp-secret \
+  --from-literal=password='your-smtp-password'
+```
+
+Create `my-values.yaml`:
+
+```yaml
+extraEnv:
+  - name: SMTP_SERVER
+    value: smtp.your-company.com
+  - name: SMTP_PORT
+    value: "587"
+  - name: SMTP_USER
+    value: user@your-company.com
+  - name: SMTP_SENDER
+    value: bot@your-company.com
+  - name: SMTP_PASS
+    valueFrom:
+      secretKeyRef:
+        name: my-smtp-secret
+        key: password
+```
+
+Apply it, keeping your existing settings (requires Helm 3.14 or later):
+
+```sh
+helm repo update
+helm upgrade databunkerpro databunkerpro/databunkerpro \
+  --reset-then-reuse-values -f my-values.yaml
+```
+
+If you change the password later, restart the deployment:
+
+```sh
+kubectl rollout restart deployment/databunkerpro
+```
+
+</Tab>
+<Tab title="Docker Compose">
+
+In your `docker-compose-*` directory, add the settings to `.env/databunker.env`:
+
+```sh
+SMTP_SERVER=smtp.your-company.com
+SMTP_PORT=587
+SMTP_USER=user@your-company.com
+SMTP_SENDER=bot@your-company.com
+SMTP_PASS=your-smtp-password
+```
+
+Then apply the changes:
+
+```sh
+docker compose up -d
+```
+
+</Tab>
+</Tabs>
+
+## Troubleshooting
+
+Check the Databunker Pro logs:
+
+| Log message | Meaning |
+| --- | --- |
+| `Mail sent successfully!` | The mail server accepted the message. |
+| `Error sending email: …` | The mail server refused the message or could not be reached. |
+| `Failed to read SMTP password file: …` | The file in `SMTP_PASS_FILE` is missing or not readable by the container. |
+
+On Kubernetes with `networkPolicy.enabled`, the chart only allows mail servers on ports 25, 465 and 587.

@@ -21,7 +21,7 @@ pro/                      Databunker Pro (commercial, self-hosted)
   installation/           Docker Compose, Kubernetes/Helm, unattended, Oracle backend,
                           credentials, production checklist
   administration/         Master key, key rotation, Shamir shares, backup & recovery,
-                          monitoring, multi-tenancy, access control
+                          monitoring, email, multi-tenancy, access control
   concepts/               Tokenization, file vault, search, versioning, sub-accounts, deployment
   comparisons/            vs AWS Cognito, vs HashiCorp Vault, vs building it yourself
   migrations/             Moving existing users in: SQL users table, AWS Cognito
