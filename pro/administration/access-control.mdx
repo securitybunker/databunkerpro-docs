@@ -293,6 +293,24 @@ Policies refer to roles by name, in `Principal.Role`, in `${…:role/<name>}` ex
 - **An unknown role matches nobody.** A policy can name a role that doesn't exist yet. It applies to no one until a role with that name is created.
 - **A role that a policy refers to can't be renamed.** `RoleUpdate` returns `409` and lists the policies that use the old or the new name, so a rename never changes who a policy applies to. To rename such a role, create the new role, update the policies, move the users to it, then delete the old role.
 
+## Actions that make a role an admin
+
+A role allowed any of these actions, with `"Resource": ["*"]`, can give itself full admin rights. Grant them only to roles you would trust as admins.
+
+| Action | How the role becomes admin |
+|---|---|
+| `XTokenCreateForRole` | Creates a token for any role, including admin roles. |
+| `XTokenCreateForUser` | Creates a login token for any user, including users with admin roles. |
+| `PolicyUpdate` | Changes any policy, including its own. |
+| `RoleLinkPolicy` | Links any policy, such as an admin policy, to its own role. |
+| `GroupAddUser` | Gives any role, including admin roles, to a user it can log in as. |
+
+`PolicyCreate` and `PolicyUpdate` still save such a policy, and list these actions in a `warnings` field of the response:
+
+```json
+{"status": "ok", "policyid": 12, "warnings": ["RoleLinkPolicy: this role can link any policy to any role, including its own"]}
+```
+
 ## How CRBAC differs from plain RBAC
 
 Static RBAC answers "which endpoints may this role call?". CRBAC additionally evaluates the request itself, so the same role can be allowed or refused depending on runtime context passed in `request_metadata`, and the response can be masked field by field rather than allowed or denied whole.
