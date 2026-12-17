@@ -26,10 +26,13 @@ docker logs databunkerpro
  Databunker Pro demo is ready
   Web UI:            http://localhost:3000/
   Root access token: DEMO
+  Sample user:       test@databunker.org or phone 4444, code 4444
   Database:          in-memory, erased on restart
 ```
 
 Open [http://localhost:3000/](http://localhost:3000/) to reach the web interface. Select **Admin** as the login method and enter `DEMO` as the access token.
+
+To see the user portal, sign in with the sample user instead: enter `test@databunker.org` or phone `4444`, and `4444` as the code.
 
 <Note>
 Demo mode requires Databunker Pro **0.14.23** or later. Every API call below authenticates with the `X-Bunker-Token: DEMO` header — in a real deployment this is your root access token, generated during [setup](/pro/installation/generate-admin-credentials).
