@@ -216,6 +216,20 @@ if (r.profile.age !== undefined) {
 }
 ```
 
+## Limits on profile changes and user requests
+
+The resources that mask a response also limit what a role may change:
+
+| Resource | Limits |
+| --- | --- |
+| `users.profile.<field>` | The profile fields a role may change with `UserUpdate`, `UserPatch`, `UserUpdateRequest` and `UserPatchRequest`, or by approving a change request. A change or patch that touches any other field is refused. `UserRequestGet` shows only the permitted fields of a requested change. |
+| `users.appdata.<app>` | The apps whose change requests a role may read and approve. |
+| `users.agreement.<brief>` | The agreements whose cancel requests a role may read and approve. |
+
+A call outside these limits returns `403` with `Access denied`. A role with no such resource in its policy is not limited.
+
+`TenantListTenants` lists only the tenants a role's tenant limits allow, and the count covers only those tenants.
+
 ## Scoping file access by tag
 
 A policy can limit a role to files carrying certain [tags](/pro/concepts/file-vault#tag-files) with a `users.file.tag.<tag>` resource. Patterns work too: `users.file.tag.kyc-*` covers every tag starting with `kyc-`, and `users.file.tag.*` covers all tags.
