@@ -4471,6 +4471,11 @@ paths:
                   policyid:
                     type: integer
                     description: ID of the created policy
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+                    description: Actions in the policy that let a role give itself admin rights. Present only when there are any.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -4525,6 +4530,11 @@ paths:
                   policyname:
                     type: string
                     description: Policy name
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+                    description: Actions in the policy that let a role give itself admin rights. Present only when there are any.
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -4533,6 +4543,45 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v2/PolicyValidate:
+    post:
+      summary: Check a policy without saving it
+      description: Runs the same checks as PolicyCreate and returns the result, without saving the policy. A valid policy returns ok with warnings; an invalid one returns 400 with the same message PolicyCreate would give.
+      tags: [Policy Management]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [policy]
+              properties:
+                policy:
+                  type: object
+                  description: Policy definition, the same as in PolicyCreate
+      responses:
+        '200':
+          description: The policy is valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+                    description: Actions that let a role give itself admin rights, and a Principal.Role that doesn't exist yet. Empty when there are none.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
         '500':
           $ref: '#/components/responses/InternalError'
 

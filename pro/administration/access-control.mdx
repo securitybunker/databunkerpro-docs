@@ -311,6 +311,8 @@ A role allowed any of these actions, with `"Resource": ["*"]`, can give itself f
 {"status": "ok", "policyid": 12, "warnings": ["RoleLinkPolicy: this role can link any policy to any role, including its own"]}
 ```
 
+To check a policy before saving it, send it to `PolicyValidate`. It runs the same checks without saving, returns the same error a save would, and also warns when `Principal.Role` names a role that doesn't exist yet.
+
 ## How CRBAC differs from plain RBAC
 
 Static RBAC answers "which endpoints may this role call?". CRBAC additionally evaluates the request itself, so the same role can be allowed or refused depending on runtime context passed in `request_metadata`, and the response can be masked field by field rather than allowed or denied whole.
