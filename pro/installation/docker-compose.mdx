@@ -85,7 +85,7 @@ docker compose up -d
 </Step>
 <Step title="Copy the access code from the logs">
 
-On first start Databunker Pro switches to installation mode and prints a one-time six-digit access code. Follow the Databunker Pro container logs to read it:
+On first start Databunker Pro switches to installation mode and prints a one-time 10-digit access code. Follow the Databunker Pro container logs to read it:
 
 ```sh
 ./logs.sh
@@ -94,7 +94,7 @@ On first start Databunker Pro switches to installation mode and prints a one-tim
 ```
 2026/07/30 06:32:08 Databunker tables are missing - switching to installation mode
 2026/07/30 06:32:08 Open HTTP listener 0.0.0.0:3000
-2026/07/30 06:32:08 Access code: 392629
+2026/07/30 06:32:08 Access code: 3926291847
 ```
 
 Copy the access code, then press `Ctrl-C` to leave the log view. This only stops following the logs — the container keeps running.
