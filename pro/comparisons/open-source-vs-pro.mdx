@@ -36,7 +36,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
 | **Consent tracking** | Yes | Yes |
 | **Record expiration** | Basic | Sliding and final expiration |
-| **Encrypted audit trail** | Yes | Yes |
+| **Encrypted audit trail** | Yes | Extended |
 | **Record versioning** (restorable history of every change) | — | [Yes](/pro/concepts/record-versioning) |
 | **Master key handling** | Supplied at startup, held in memory | Never exposed; protected by a wrapping key |
 | **Key rotation** | — | [Wrapping key rotation](/pro/administration/key-rotation) without re-encrypting records |
