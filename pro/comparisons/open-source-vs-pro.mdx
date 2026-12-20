@@ -22,7 +22,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 
 ## Feature comparison
 
-| Capability | Databunker OSS | Databunker Pro |
+| Capability | Databunker OSS (free) | Databunker Pro (enterprise security) |
 |---|---|---|
 | **License** | MIT, free | Commercial, licensed per vault |
 | **Deployment** | Self-hosted: Docker, Docker Compose, Helm | Self-hosted: Docker, Docker Compose, Kubernetes, Helm, OpenShift |
@@ -33,10 +33,9 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Fuzzy and partial search** | — | Yes |
 | **Format-preserving tokenization** (card numbers, integers, timestamps) | — | Yes |
 | **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
-| **Secure session storage** | Yes | Yes |
+| **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
 | **Consent tracking** | Yes | Yes |
-| **Record expiration** | Yes | Sliding and final expiration |
-| **User schema validation** | Yes | Yes |
+| **Record expiration** | Basic | Sliding and final expiration |
 | **Encrypted audit trail** | Yes | Yes |
 | **Record versioning** (restorable history of every change) | — | [Yes](/pro/concepts/record-versioning) |
 | **Master key handling** | Supplied at startup, held in memory | Never exposed; protected by a wrapping key |
