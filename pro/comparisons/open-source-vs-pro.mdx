@@ -35,8 +35,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
 | **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
 | **Consent tracking** | Yes | Yes |
-| **Record expiration** | Yes | Sliding and final expiration |
-| **User schema validation** | Yes | Yes |
+| **Record expiration** | Basic | Sliding and final expiration |
 | **Encrypted audit trail** | Yes | Yes |
 | **Record versioning** (restorable history of every change) | — | [Yes](/pro/concepts/record-versioning) |
 | **Master key handling** | Supplied at startup, held in memory | Never exposed; protected by a wrapping key |
