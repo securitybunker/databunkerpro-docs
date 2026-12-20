@@ -1,0 +1,76 @@
+---
+title: "Databunker OSS vs Databunker Pro — which edition to choose"
+sidebarTitle: "Databunker OSS vs Databunker Pro"
+description: "What the free, MIT-licensed Databunker OSS covers, what Databunker Pro adds, and when a team should move from one to the other."
+---
+
+Databunker comes in two editions. **Databunker OSS** is free, MIT-licensed and self-hosted. **Databunker Pro** is the commercial edition, also self-hosted, with the key management, tenant isolation and access control that larger or regulated teams need.
+
+Both share the same idea: personal data lives in an encrypted vault, and your application keeps only a token.
+
+## Who each edition is for
+
+<Columns cols={2}>
+<Card title="Databunker OSS" icon="github" href="https://github.com/securitybunker/databunker">
+  Very small startups protecting their first users' data, side projects, and teams evaluating the vault approach. Free for commercial use.
+</Card>
+
+<Card title="Databunker Pro" icon="shield-check" href="https://databunker.org/plans/">
+  Production systems with paying customers, multiple tenants, auditors or enterprise security questionnaires to answer.
+</Card>
+</Columns>
+
+## Feature comparison
+
+| Capability | Databunker OSS | Databunker Pro |
+|---|---|---|
+| **License** | MIT, free | Commercial, licensed per vault |
+| **Deployment** | Self-hosted: Docker, Docker Compose, Helm | Self-hosted: Docker, Docker Compose, Kubernetes, Helm, OpenShift |
+| **Backend database** | SQLite, MySQL, PostgreSQL | PostgreSQL, MySQL, Oracle |
+| **Encrypted user records** | AES-256-GCM per record | AES-256 per record, FIPS 140-2 compliant algorithms |
+| **UUID tokens for user records** | Yes | Yes |
+| **Hashed search index** (email, phone, login, custom) | Yes | Yes |
+| **Fuzzy and partial search** | — | Yes |
+| **Format-preserving tokenization** (card numbers, integers, timestamps) | — | Yes |
+| **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
+| **Secure session storage** | Yes | Yes |
+| **Consent tracking** | Yes | Yes |
+| **Record expiration** | Yes | Sliding and final expiration |
+| **User schema validation** | Yes | Yes |
+| **Encrypted audit trail** | Yes | Yes |
+| **Record versioning** (restorable history of every change) | — | [Yes](/pro/concepts/record-versioning) |
+| **Master key handling** | Supplied at startup, held in memory | Never exposed; protected by a wrapping key |
+| **Key rotation** | — | [Wrapping key rotation](/pro/administration/key-rotation) without re-encrypting records |
+| **Key recovery** | Keep your own copy of the master key | [Shamir's secret sharing](/pro/administration/shamir-keys), 3 of 5 shares |
+| **Multi-tenancy** | — | [Yes](/pro/administration/multi-tenancy), PostgreSQL row-level security |
+| **Access control** | Token mapped to a role | [CRBAC](/pro/administration/access-control) policies and field masking |
+| **Bulk export protection** | Listing disabled unless enabled in config | [Short-lived unlock per request](/pro/concepts/select-security), audited |
+| **Personal data in LLM prompts** | — | [Prompt tokenization](/pro/howtos/tokenize-llm-prompts) and Zero-PII gateway |
+| **Measured scale** | [Benchmark](/oss/get-started/benchmark) | [10M–100M records](/pro/get-started/performance), ~14 ms lookups |
+| **Non-production environments** | Free, like production | [Free keys for dev, QA and staging](/pro/get-started/licensing#non-production-environments) |
+| **Support** | Community, on GitHub | Senior engineering help; SLA and 24/7 support on Enterprise |
+| **Radar scanner & DPO portal** | — | Included with every plan |
+
+## When to move to Pro
+
+Databunker OSS is enough while one application stores one set of users and a single person can look after the master key. Teams usually move to Pro when one of these appears:
+
+- **You serve several customers from one vault**, and each needs its data isolated at the database level: [multi-tenancy](/pro/administration/multi-tenancy).
+- **An auditor or security questionnaire asks about key rotation**, key custody, or who can decrypt the data: [wrapping keys and Shamir shares](/pro/get-started/security-overview#wrapping-keys-and-shamir-key-shares).
+- **Different services and staff need different views** of the same record: [CRBAC and masking](/pro/administration/access-control).
+- **You store card numbers or other single values** that must keep their format: [format-preserving tokenization](/pro/concepts/tokenization).
+- **You need to show what changed, and roll it back**: [record versioning](/pro/concepts/record-versioning).
+- **Support teams search by misspelled names** or partial emails: [fuzzy search](/pro/concepts/fuzzy-search).
+
+## Moving from OSS to Pro
+
+The integration pattern stays the same: your tables keep a token, and personal data lives in the vault. Pro has its own API and [SDKs](/pro/developer-tools/overview), so the client calls in your application change, and records are moved from the OSS database into the Pro vault.
+
+Every paid plan includes engineering help for this move. [Book a 30-minute call](https://cal.com/databunker-team/30min) to plan it.
+
+## Next steps
+
+- [Databunker OSS on GitHub](https://github.com/securitybunker/databunker)
+- [Databunker OSS quickstart](/oss/get-started/quickstart)
+- [Databunker Pro quickstart](/pro/get-started/quickstart)
+- [Databunker Pro pricing](https://databunker.org/plans/)
