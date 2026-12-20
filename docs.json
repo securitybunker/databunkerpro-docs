@@ -71,6 +71,7 @@
               {
                 "group": "Comparisons",
                 "pages": [
+                  "pro/comparisons/open-source-vs-pro",
                   "pro/comparisons/aws-cognito-alternative",
                   "pro/comparisons/hashicorp-vault-alternative",
                   "pro/comparisons/custom-solution-alternative"
