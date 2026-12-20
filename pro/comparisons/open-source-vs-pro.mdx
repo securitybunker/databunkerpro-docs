@@ -33,7 +33,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Fuzzy and partial search** | — | Yes |
 | **Format-preserving tokenization** (card numbers, integers, timestamps) | — | Yes |
 | **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
-| **Secure session storage** | Yes | Yes |
+| **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
 | **Consent tracking** | Yes | Yes |
 | **Record expiration** | Yes | Sliding and final expiration |
 | **User schema validation** | Yes | Yes |
