@@ -42,7 +42,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Key rotation** | — | [Wrapping key rotation](/pro/administration/key-rotation) without re-encrypting records |
 | **Key recovery** | Keep your own copy of the master key | [Shamir's secret sharing](/pro/administration/shamir-keys), 3 of 5 shares |
 | **Multi-tenancy** | — | [Yes](/pro/administration/multi-tenancy), PostgreSQL row-level security |
-| **Access control** | Token mapped to a role | [CRBAC](/pro/administration/access-control) policies and field masking |
+| **Access control** | Limited: root or user access only | Fine-grained [CRBAC](/pro/administration/access-control) policies: roles, groups, conditions and field masking |
 | **Bulk export protection** | Listing disabled unless enabled in config | [Short-lived unlock per request](/pro/concepts/select-security), audited |
 | **Personal data in LLM prompts** | — | [Prompt tokenization](/pro/howtos/tokenize-llm-prompts) and Zero-PII gateway |
 | **Measured scale** | [Benchmark](/oss/get-started/benchmark) | [10M–100M records](/pro/get-started/performance), ~14 ms lookups |
