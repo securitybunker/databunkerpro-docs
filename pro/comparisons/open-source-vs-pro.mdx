@@ -12,7 +12,7 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 
 <Columns cols={2}>
 <Card title="Databunker OSS" icon="github" href="https://github.com/securitybunker/databunker">
-  Very small startups protecting their first users' data, side projects, and teams evaluating the vault approach. Free for commercial use.
+  Businesses just starting out that need a simple solution, side projects, and teams evaluating the vault approach. Free for commercial use.
 </Card>
 
 <Card title="Databunker Pro" icon="shield-check" href="https://databunker.org/plans/">
@@ -25,31 +25,34 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | Capability | Databunker OSS (free) | Databunker Pro (enterprise security) |
 |---|---|---|
 | **License** | MIT, free | Commercial, licensed per production vault; dev and staging unlimited |
-| **Deployment** | Self-hosted: Docker, Docker Compose, Helm | Self-hosted: Docker, Docker Compose, Kubernetes, Helm, OpenShift |
-| **Backend database** | SQLite, MySQL, PostgreSQL | PostgreSQL, MySQL, Oracle |
+| **Deployment** | Self-hosted: Docker, Docker Compose, Helm | Self-hosted: Docker, Docker Compose, Kubernetes, Helm, OpenShift ([installation guide](/pro/installation/docker-compose)) |
+| **Backend database** | MySQL, PostgreSQL | PostgreSQL, AWS Aurora, MySQL, Oracle |
 | **Encrypted user records** | AES-256-GCM per record | AES-256 per record, FIPS 140-2 compliant algorithms |
 | **UUID tokens for user records** | Yes | Yes |
 | **Hashed search index** (email, phone, login, custom) | Yes | Yes |
-| **Fuzzy and partial search** | — | Yes |
-| **Format-preserving tokenization** (card numbers, integers, timestamps) | — | Yes |
+| **Fuzzy and partial search** | — | [Finds records](/pro/concepts/fuzzy-search) by email, phone or login despite typos or partial input |
+| **Credit card tokenization** | — | [Format-preserving](/pro/concepts/tokenization), Luhn-valid tokens |
+| **String tokenization** (including numbers, SSN, Indian PAN, Aadhaar, etc.) | — | [Format-preserving tokens](/pro/concepts/tokenization) for any text or number value |
 | **Bulk operations** | — | Bulk user creation, card tokenization and deletion in one request |
 | **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
 | **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
 | **Consent tracking** | Yes | Yes |
-| **Record expiration** | Basic | Sliding and final expiration |
+| **Record expiration** | — | [Sliding and final expiration](/pro/concepts/tokenization#automatic-expiration) |
 | **Encrypted audit trail** | Yes | Extended |
-| **Record versioning** (restorable history of every change) | — | [Yes](/pro/concepts/record-versioning) |
+| **Record versioning** (restorable history of every change) | — | [For user profiles and app data](/pro/concepts/record-versioning) |
 | **Master key handling** | Supplied at startup, held in memory | Never exposed; protected by a wrapping key |
 | **Key rotation** | — | [Wrapping key rotation](/pro/administration/key-rotation) without re-encrypting records |
-| **Key recovery** | Keep your own copy of the master key | [Shamir's secret sharing](/pro/administration/shamir-keys), 3 of 5 shares |
+| **Key recovery** | — | [Shamir's secret sharing](/pro/administration/shamir-keys), 3 of 5 shares |
 | **Multi-tenancy** | — | [Yes](/pro/administration/multi-tenancy), PostgreSQL row-level security |
-| **Access control** | Limited: root or user access only | Fine-grained [CRBAC](/pro/administration/access-control) policies: roles, groups, conditions and field masking |
+| **Access control** | Basic | Fine-grained [CRBAC](/pro/administration/access-control) policies: roles, groups, conditions and field masking |
 | **Bulk export protection** | Listing disabled unless enabled in config | [Short-lived unlock per request](/pro/concepts/select-security), audited |
 | **Personal data in LLM prompts** | — | [Prompt tokenization](/pro/howtos/tokenize-llm-prompts) and Zero-PII gateway |
-| **Measured scale** | [Benchmark](/oss/get-started/benchmark) | [10M–100M records](/pro/get-started/performance), ~14 ms lookups |
-| **Non-production environments** | Free, like production | [Unlimited free keys for dev, QA and staging](/pro/get-started/licensing#non-production-environments) |
+| **Measured scale** | Benchmark available | [10M–100M records](/pro/get-started/performance), ~14 ms lookups |
+| **Non-production environments** | Free, like production | [Unlimited free dev or staging environments](/pro/get-started/licensing#non-production-environments) |
 | **Support** | Community, on GitHub | Senior engineering help; SLA and 24/7 support on Enterprise |
 | **Radar scanner & DPO portal** | — | Included with every plan |
+
+SQLite is available in both editions for development and testing, not for production.
 
 ## When to move to Pro
 
