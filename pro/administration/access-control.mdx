@@ -313,8 +313,8 @@ A role allowed any of these actions, with `"Resource": ["*"]`, can give itself f
 
 | Action | How the role becomes admin |
 |---|---|
-| `XTokenCreateForRole` | Creates a token for any role, including admin roles. |
-| `XTokenCreateForUser` | Creates a login token for any user, including users with admin roles. |
+| `XTokenCreateForRole` | Creates a token for any role, including admin roles. The token expires no later than the caller's own. |
+| `XTokenCreateForUser` | Creates a login token for any user, including users with admin roles. The token expires no later than the caller's own. |
 | `PolicyUpdate` | Changes any policy, including its own. |
 | `RoleLinkPolicy` | Links any policy, such as an admin policy, to its own role. |
 | `GroupAddUser` | Gives any role, including admin roles, to a user it can log in as. |
