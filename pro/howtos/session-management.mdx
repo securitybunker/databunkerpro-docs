@@ -144,29 +144,20 @@ When a user logs in from an anonymous session, completes MFA, or switches into a
 
 ## Log out everywhere
 
-For "sign out of all devices", or after a password reset, list the user's sessions and delete each one:
+For "sign out of all devices", or after a password reset, delete all of the user's sessions in one call:
 
 ```bash
-curl -X POST https://your-databunker/v2/SessionListUserSessions \
+curl -X POST https://your-databunker/v2/SessionDeleteUserSessions \
   -H "X-Bunker-Token: YOUR_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"mode": "token", "identity": "USER_TOKEN"}'
 ```
 
 ```json
-{
-  "status": "ok",
-  "total": 2,
-  "rows": [
-    { "sessionuuid": "6f1c2a7e-...", "lastusedtime": 1793898856, "data": { "ip": "203.0.113.7", "...": "..." } },
-    { "sessionuuid": "a90e44d1-...", "lastusedtime": 1793812400, "data": { "ip": "198.51.100.23", "...": "..." } }
-  ]
-}
+{ "status": "ok", "token": "USER_TOKEN" }
 ```
 
-In the list, session data is under `data`, not `sessiondata`. The same response can back an "active sessions" page that shows each device and when it was last used.
-
-Only sessions linked to the user — through `token`, `login`, `email`, `phone` or `custom` in `sessiondata` — appear here.
+This deletes every session linked to the user. A user can call it with their own access token, without a policy.
 
 ## Cookie settings
 

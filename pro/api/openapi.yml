@@ -5415,10 +5415,10 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v2/SessionListUserSessions:
+  /v2/SessionDeleteUserSessions:
     post:
-      summary: List user sessions
-      description: Lists all sessions for a specific user
+      summary: Delete all user sessions
+      description: Deletes every session of a user, to log them out on all devices. A user can call it on themselves without a policy.
       tags: [Session Management]
       requestBody:
         required: true
@@ -5440,7 +5440,7 @@ paths:
                   description: Additional metadata for the request
       responses:
         '200':
-          description: User sessions retrieved successfully
+          description: User sessions deleted successfully
           content:
             application/json:
               schema:
@@ -5449,17 +5449,9 @@ paths:
                   status:
                     type: string
                     example: "ok"
-                  rows:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        sessionuuid:
-                          type: string
-                          description: UUID of the session
-                        sessiondata:
-                          type: object
-                          description: Session data
+                  token:
+                    type: string
+                    description: User token
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':

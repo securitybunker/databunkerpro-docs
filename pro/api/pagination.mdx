@@ -41,7 +41,7 @@ All list endpoints share the same envelope:
 | `AuditListUserEvents` | Per-user audit trail |
 | `TenantListTenants` | Main-tenant admin only |
 
-Other `List*` endpoints (`GroupListAllGroups`, `PolicyListAllPolicies`, `AppdataListUserAppNames`, `FileListUserFiles`, `SessionListUserSessions`, etc.) return the **full result set** in one response — their collections are expected to stay small.
+Other `List*` endpoints (`GroupListAllGroups`, `PolicyListAllPolicies`, `AppdataListUserAppNames`, `FileListUserFiles`, etc.) return the **full result set** in one response — their collections are expected to stay small.
 
 <Note>
 Cursor-based pagination is not available — offset/limit is the only mechanism.
