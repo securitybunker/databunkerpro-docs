@@ -20,8 +20,8 @@ If `X-Bunker-Tenant` is omitted, Databunker Pro derives the tenant from the **su
 | -------------------- | ---------- | -------------------------------------------------- | ------------------------------------------------ |
 | Root token | `root` | Interactive setup or unattended install | Never |
 | Tenant access token | `root` (tenant-scoped) | `TenantCreate` | Never |
-| Role xtoken | `role` | `XTokenCreateForRole` | Default 10 minutes; capped by `max_xtoken_retention_period` |
-| User login xtoken | `login` | `XTokenCreateForUser` | Default 10 minutes; capped by `max_xtoken_retention_period` |
+| Role xtoken | `role` | `XTokenCreateForRole` | `max_role_xtoken_retention_period`; never outlives the xtoken that created it |
+| User login xtoken | `login` | `UserLogin`, `XTokenCreateForUser` | `max_user_xtoken_retention_period`; never outlives the xtoken that created it; `max_user_xtokens` per user |
 | Bulk-unlock UUID | request gate | `BulkListUnlock` | 60 seconds |
 
 All tokens are stored **hashed** on the server — a token value is shown exactly once at creation time and cannot be recovered later.
@@ -69,14 +69,16 @@ curl -X POST https://your-databunker/v2/RoleLinkPolicy \
 # 3. Issue an xtoken for the role
 curl -X POST https://your-databunker/v2/XTokenCreateForRole \
   -H "X-Bunker-Token: ROOT-ACCESS-TOKEN" \
-  -d '{"roleid":1,"finaltime":"7d"}'
+  -d '{"roleid":1,"finaltime":"2h"}'
 ```
 
 ```json
 { "status": "ok", "xtoken": "ROLE-XTOKEN" }
 ```
 
-Without `finaltime` the xtoken expires after **10 minutes**. A supplied `finaltime` is capped by the `max_xtoken_retention_period` configuration policy.
+A missing or longer `finaltime` becomes `max_role_xtoken_retention_period` (10 minutes if unset; the shipped `databunker.yaml` sets `2h`).
+
+A role or login xtoken whose policy allows `XTokenCreateForRole` or `XTokenCreateForUser` can create xtokens too, but they expire no later than the caller's own xtoken, the same rule AWS applies to an [S3 presigned URL created with temporary credentials](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html#PresignedUrl-Expiration): it expires when the credentials do, even with a later expiration time. A chain of xtokens ends when the first one, created by a root token or `UserLogin`, expires.
 
 ### User login xtoken
 
@@ -92,7 +94,11 @@ curl -X POST https://your-databunker/v2/XTokenCreateForUser \
 { "status": "ok", "xtoken": "USER-LOGIN-XTOKEN", "token": "USER-TOKEN-UUID" }
 ```
 
-Same expiry rules as role xtokens: 10 minutes by default, capped by `max_xtoken_retention_period`.
+A missing or longer `finaltime` becomes `max_user_xtoken_retention_period` (10 minutes if unset; the shipped `databunker.yaml` sets `1h`). Created by a role or login xtoken, it expires no later than that xtoken.
+
+A user holds at most `max_user_xtokens` login xtokens (default `1`, `0` is no limit). A new one, from `UserLogin` or `XTokenCreateForUser`, deletes the user's oldest, so logging in again revokes a stolen xtoken. With `1`, a login on a new device signs the user out everywhere else.
+
+A login xtoken can't call `XTokenCreateForUser` for its own user: a user gets a new xtoken only from `UserLogin`.
 
 <Note>
 For safety, a login xtoken **cannot** invoke `UserDelete`, `UserUpdate`, `UserPatch`, `AppdataUpdate`, or `AgreementCancel` on its own record — these self-service operations must go through an admin or a [user request workflow](/pro/api/overview) with approval.

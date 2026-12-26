@@ -51,7 +51,7 @@ curl -X POST https://your-databunker-instance/v2/SharedRecordCreate \
 | `fields`           | no       | Comma-separated list of profile fields to include in the share. Omit to share the full profile.      |
 | `partner`          | no       | A partner / consumer reference name. Recorded in the audit event for accountability.                 |
 | `appname`          | no       | Application name when sharing app-specific data attached to the user.                                |
-| `finaltime`        | no       | Expiration time for the share (e.g., `30m`, `24h`, `7d`). After expiration the `recorduuid` no longer resolves. |
+| `finaltime`        | no       | Expiration time for the share (e.g., `1800s`, `24h`, `7d`; `m` means months). A missing or longer value becomes `max_shareable_record_retention_period`. Created with a role or user token, the share expires no later than that token. After expiration the `recorduuid` no longer resolves. |
 | `request_metadata` | no       | Runtime context for CRBAC policy evaluation (see [Access control](/pro/administration/access-control)). |
 
 ### Response
@@ -100,7 +100,7 @@ Only fields explicitly listed in the `fields` parameter at creation time are ret
 
 Reusing the same deterministic token across multiple systems and partners turns the token into a universal correlation key — if it leaks once, an attacker can correlate everything. Shared records avoid this in three ways:
 
-- **Time-limited.** A `finaltime` is mandatory in practice; expired shares cannot be reused.
+- **Time-limited.** A `finaltime` is mandatory in practice; expired shares cannot be reused. A share created with a role or user token can't outlive that token, so a stolen token can't be turned into a long-lived link.
 - **Field-limited.** The `fields` parameter is data-minimisation by construction — partners receive only what they need.
 - **Audit-attributable.** The `partner` tag plus the audit trail attribute every retrieval to a named consumer.
 

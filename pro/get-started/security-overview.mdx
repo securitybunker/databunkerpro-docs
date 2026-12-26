@@ -99,6 +99,17 @@ Databunker Pro implements [multi-tenancy](/pro/administration/multi-tenancy) on 
 
 All API requests require a user token and tenant name. Databunker identifies user roles, verifies permissions, and blocks unauthorized requests within the tenant’s scope.
 
+### Short-lived access tokens
+
+Role and user access tokens expire, so a stolen token stops working on its own:
+
+- **Bounded lifetime.** A token lives at most `max_role_xtoken_retention_period` or `max_user_xtoken_retention_period`. A longer `finaltime` is cut to the limit.
+- **No outliving the caller.** A token or [shared record](/pro/concepts/shared-records) created by a role or user token expires no later than the caller's own, the same rule AWS applies to an [S3 presigned URL created with temporary credentials](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html#PresignedUrl-Expiration): it expires when the credentials do, even with a later expiration time. A chain of tokens ends when the first one, created by a root token or `UserLogin`, expires, so a stolen token can't keep itself alive by minting new ones.
+- **No self-renewal for users.** A user token can't create a new token for its own user; a new one comes only from `UserLogin`.
+- **Login revokes old tokens.** A user holds at most `max_user_xtokens` tokens (default 1). A new login deletes the oldest, so the real user logging in again ends a stolen session.
+
+Only root tokens don't expire: keep them for setup and administration. See [Authentication](/pro/api/authentication).
+
 ## How we address availability
 
 ### Containers

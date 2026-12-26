@@ -5252,7 +5252,7 @@ paths:
                   description: Application name for app-specific data
                 finaltime:
                   type: string
-                  description: Expiration time for the shared record
+                  description: Expiration time for the shared record. Capped by max_shareable_record_retention_period and, for a role or user token, by that token's expiry
                 request_metadata:
                   type: object
                   description: Additional metadata for the request

@@ -40,6 +40,7 @@ If the wrapping key is lost and fewer than three shares remain, the data cannot 
 - [ ] **Field-level masking is configured** so responses return only the fields each role needs.
 - [ ] **Bulk retrieval stays disabled** unless you need it. The [bulk-unlock mechanism](/pro/concepts/select-security) is default-deny by design; `list_users` should stay off unless something depends on it.
 - [ ] **Tenant tokens are used for tenant-scoped work**, so a compromised token cannot reach across tenants.
+- [ ] **Token lifetimes are short.** `max_role_xtoken_retention_period` and `max_user_xtoken_retention_period` match how long your services and users need a token, and `max_user_xtokens` fits how many devices a user signs in from. See [short-lived access tokens](/pro/get-started/security-overview#short-lived-access-tokens).
 
 ## Backup and recovery
 
