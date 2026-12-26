@@ -78,7 +78,7 @@ curl -X POST https://your-databunker/v2/XTokenCreateForRole \
 
 A missing or longer `finaltime` becomes `max_role_xtoken_retention_period` (10 minutes if unset; the shipped `databunker.yaml` sets `2h`).
 
-A role or login xtoken whose policy allows `XTokenCreateForRole` or `XTokenCreateForUser` can create xtokens too, but they expire no later than the caller's own xtoken, like an S3 presigned URL that can't outlive the session that signed it. A chain of xtokens ends when the first one, created by a root token or `UserLogin`, expires.
+A role or login xtoken whose policy allows `XTokenCreateForRole` or `XTokenCreateForUser` can create xtokens too, but they expire no later than the caller's own xtoken, the same rule AWS applies to an [S3 presigned URL created with temporary credentials](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html#PresignedUrl-Expiration): it expires when the credentials do, even with a later expiration time. A chain of xtokens ends when the first one, created by a root token or `UserLogin`, expires.
 
 ### User login xtoken
 
