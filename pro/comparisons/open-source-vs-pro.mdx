@@ -30,9 +30,9 @@ Both share the same idea: personal data lives in an encrypted vault, and your ap
 | **Encrypted user records** | AES-256-GCM per record | AES-256 per record, FIPS 140-2 compliant algorithms |
 | **UUID tokens for user records** | Yes | Yes |
 | **Hashed search index** (email, phone, login, custom) | Yes | Yes |
-| **Fuzzy and partial search** | — | [Finds records](/pro/concepts/fuzzy-search) by email, phone or login despite typos or partial input |
+| **Fuzzy search** | — | [Finds records](/pro/concepts/fuzzy-search) by email or login despite common typos |
 | **Credit card tokenization** | — | [Format-preserving](/pro/concepts/tokenization), Luhn-valid tokens |
-| **String tokenization** (including numbers, SSN, Indian PAN, Aadhaar, etc.) | — | [Format-preserving tokens](/pro/concepts/tokenization) for any text or number value |
+| **String tokenization** (including numbers, SSN, Indian PAN, Aadhaar, etc.) | — | [UUID tokens](/pro/concepts/tokenization) for any text or number value |
 | **Bulk operations** | — | Bulk user creation, card tokenization and deletion in one request |
 | **Encrypted file storage** (passports, contracts) | — | [File Vault](/pro/concepts/file-vault) |
 | **Secure session storage** | Encrypted, in the vault database | Encrypted, in [Redis](/pro/get-started/architecture) for fast access |
@@ -63,7 +63,7 @@ Databunker OSS is enough while one application stores one set of users and a sin
 - **Different services and staff need different views** of the same record: [CRBAC and masking](/pro/administration/access-control).
 - **You store card numbers or other single values** that must keep their format: [format-preserving tokenization](/pro/concepts/tokenization).
 - **You need to show what changed, and roll it back**: [record versioning](/pro/concepts/record-versioning).
-- **Support teams search by misspelled names** or partial emails: [fuzzy search](/pro/concepts/fuzzy-search).
+- **Support teams search by misspelled emails** or logins: [fuzzy search](/pro/concepts/fuzzy-search).
 
 ## Moving from OSS to Pro
 
