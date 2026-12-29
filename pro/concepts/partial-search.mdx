@@ -6,7 +6,7 @@ Databunker Pro stores every user record **encrypted or hashed**. This is what ke
 
 Databunker Pro offers two complementary approaches to work around this constraint:
 
-1. **Fuzzy search** — for approximate, single-field matching (typos, misspellings, accent characters).
+1. **Fuzzy search** — for approximate, single-field matching (common typos in an email or login).
 2. **Group-based partial search** — for pre-indexing users by attributes such as first name or family name so they can be listed later.
 
 ## Why partial search is hard
@@ -21,13 +21,12 @@ The two mechanisms below give you practical partial-search behavior while keepin
 
 ## Option 1: Fuzzy search
 
-Fuzzy search is the right tool when you need **approximate matching on a single field** — for example, a support agent typing a login or email with a typo, or a name written with different accent characters (`José` vs `Jose`).
+Fuzzy search is the right tool when you need **approximate matching on a single field** — for example, a support agent typing a login or email with a typo.
 
 It is well suited for:
 
 - ✅ Spelling mistakes and typos
-- ✅ Accent and diacritic variations
-- ✅ Minor formatting differences
+- ✅ Phone numbers written in a different format
 
 Fuzzy search runs through the `/v2/UserSearch` endpoint and requires a bulk-unlock UUID. See the dedicated [Fuzzy search](/pro/concepts/fuzzy-search) page for the full API and SDK examples.
 
@@ -36,8 +35,7 @@ curl -X POST "https://your-databunker-instance/v2/UserSearch" \
   -H "Content-Type: application/json" \
   -H "X-Bunker-Token: YOUR_ACCESS_TOKEN" \
   -d '{
-    "mode": "login",
-    "identity": "jon",
+    "identity": "jhon",
     "unlockuuid": "your-unlock-uuid"
   }'
 ```
@@ -195,7 +193,6 @@ console.log(`Found ${johns.length} users named John`);
 | Need                                            | Use                        |
 | ----------------------------------------------- | -------------------------- |
 | Handle typos / misspellings on a known value    | Fuzzy search               |
-| Match accent / diacritic variations             | Fuzzy search               |
 | List all users sharing an attribute value       | Group-based partial search |
 | Combine two attributes (e.g. first + family)    | Group-based, intersect     |
 
@@ -203,7 +200,7 @@ The two approaches are complementary: fuzzy search is best for *"I roughly know 
 
 ## Considerations
 
-- **Normalize before indexing.** Lowercase and trim values (`name:john`, not `Name: John`) so lookups are consistent. Decide up front how to handle accents — either strip them for the group key or keep them and rely on fuzzy search for variants.
+- **Normalize before indexing.** Lowercase and trim values (`name:john`, not `Name: John`) so lookups are consistent. Decide up front how to handle accents — for example, strip them both when you index and when you search, because fuzzy search does not match accent variants.
 - **Exact keys, not substrings.** Group lookups match the full attribute value. If you need prefix matching (`joh` → `john`), index additional keys (for example n-grams or prefixes) as separate groups.
 - **Tag groups with `grouptype`.** Set a `grouptype` (max 30 characters, defaults to `users`) when creating each index group so you can tell your index groups apart from ordinary application groups and filter them by category via `GroupListAllGroups`. Remember it is a label only — group names must still be unique.
 - **Group cardinality.** Every distinct value becomes a group. For high-cardinality fields this can create many groups — index only the attributes you actually search on.

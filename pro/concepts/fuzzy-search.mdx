@@ -2,379 +2,150 @@
 title: Fuzzy search
 ---
 
-Fuzzy search finds user records when the search term does not match exactly — a misspelled name, a partial email, a phone number in a different format. It is used where a human is doing the searching: support desks, admin consoles, and deduplication during a migration.
+Fuzzy search finds a user record when an email or login is mistyped, such as `jhon@example.com` instead of `john@example.com`. It is made for people who search by hand: support desks, admin consoles, and duplicate checks during a migration.
 
-## What Problems Does Fuzzy Search Solve?
+## How it works
 
-### 1. **User Experience Enhancement**
+Records in the vault are encrypted, so there is no readable text to scan. Databunker Pro searches its hashed indexes instead:
 
-- ✅ Handles typos and misspellings in search queries
-- ✅ Enables partial matching for incomplete user data
-- ✅ Provides intelligent suggestions for user lookup
-- ✅ Reduces failed searches due to exact-match requirements
+1. It takes the search term and generates likely variants of it, from about a hundred for a short login to several thousand for a long email.
+2. It hashes each variant the same way as the search indexes.
+3. It looks up those hashes in the indexes and decrypts only the records that match.
 
-### 2. **Data Quality Challenges**
+## What it finds
 
-- ✅ Works with inconsistent data entry formats
-- ✅ Handles variations in user-provided information
-- ✅ Accommodates different naming conventions
-- ✅ Supports legacy data with formatting inconsistencies
+| Search term | Stored value | Found |
+| --- | --- | --- |
+| `jhon` (swapped letters) | `john` | ✅ |
+| `johnn` (extra letter) | `john` | ✅ |
+| `jahn` (wrong vowel) | `john` | ✅ |
+| `john.doe` or `john_doe` (extra separator) | `johndoe` | ✅ |
+| `johndoe` (missing dot) | `john.doe` | ✅ |
+| `user0` (different number at the end, 0–10 or 1970–2020) | `user7`, `user1985` | ✅ |
+| `jon` (missing letter) | `john` | ❌ |
+| `johm` (wrong consonant) | `john` | ❌ |
+| `john` (only part of the value) | `johndoe` | ❌ |
+| `Jose` (accents) | `José` | ❌ |
+| `john@gmial.com` (typo in the email domain) | `john@gmail.com` | ❌ |
 
-### 3. **Administrative Efficiency**
+It searches the four indexed fields only. Other profile fields, such as a first or last name, are not searched. To list users by a name or another attribute, use [group-based search](/pro/concepts/partial-search).
 
-- ✅ Enables quick user discovery in large datasets
-- ✅ Reduces support tickets from failed user lookups
-- ✅ Improves admin interface usability
-- ✅ Supports bulk operations with approximate matching
+### Which fields are searched
 
-## How Fuzzy Search Works
+The search mode is detected from the `identity` value:
 
-Databunker Pro's fuzzy search implementation uses advanced algorithms to find users based on similarity rather than exact matches. The system analyzes multiple user attributes and returns results ranked by relevance.
+| `identity` | Fields searched | Matching |
+| --- | --- | --- |
+| Contains `@` | `email` | Typos before the `@`. Upper and lower case are treated the same. |
+| Anything else | `login` and `custom` | Typos |
+| Anything else | `phone` | Exact number, in any common format. Typos are not covered. |
 
-### Supported Search Modes
+## Search for a user
 
-| Search Mode | Description               | Use Case                             |
-| ----------- | ------------------------- | ------------------------------------ |
-| `login`     | Searches user login names | Finding users by username variations |
-| `email`     | Searches email addresses  | Locating users with email typos      |
-| `phone`     | Searches phone numbers    | Finding users with phone variations  |
-| `custom`    | Searches by custom index  | Funding users with custom variations |
-
-## API Usage
-
-### Prerequisites
-
-Before performing fuzzy searches, you need to:
-
-1. **Create a Bulk List Unlock**: Required for security and audit purposes — see the [bulk-unlock UUID reference](/pro/api/authentication#bulk-unlock-uuid)
-2. **Obtain proper permissions**: Ensure your token has search capabilities
-3. **Prepare search parameters**: Define search mode and criteria
-
-### Basic Fuzzy Search Request
+Fuzzy search can return several records, so it needs a [bulk-unlock UUID](/pro/api/authentication#bulk-unlock-uuid). The UUID is valid for 60 seconds, so request a new one for each search.
 
 ```bash
+# Step 1: request an unlock UUID
+curl -X POST "https://your-databunker-instance/v2/BulkListUnlock" \
+  -H "X-Bunker-Token: YOUR_ACCESS_TOKEN"
+
+# Step 2: search
 curl -X POST "https://your-databunker-instance/v2/UserSearch" \
   -H "Content-Type: application/json" \
   -H "X-Bunker-Token: YOUR_ACCESS_TOKEN" \
   -d '{
-    "mode": "login",
-    "identity": "user0",
+    "identity": "jhon@example.com",
     "unlockuuid": "your-unlock-uuid"
   }'
 ```
 
-### JavaScript/TypeScript Example (Using Official SDK)
+**Response:**
 
-```javascript
-// ES Modules
-import DatabunkerproAPI from "databunkerpro-js";
-
-// CommonJS
-// const { DatabunkerproAPI } = require('databunkerpro-js');
-
-// Initialize the client
-const client = new DatabunkerproAPI(
-  "https://your-databunker-instance.com",
-  "your-token"
-);
-
-// Step 1: Create bulk list unlock
-const unlockResponse = await client.bulkListUnlock();
-const unlockUUID = unlockResponse.unlockuuid;
-
-// Step 2: Perform fuzzy search
-const searchResponse = await client.userSearch({
-  mode: "login",
-  identity: "user0",
-  unlockuuid: unlockUUID,
-});
-
-// Process results
-if (searchResponse.status === "ok") {
-  const users = searchResponse.rows;
-  console.log(`Found ${users.length} matching users`);
-
-  users.forEach((user) => {
-    const profile = user.profile;
-    console.log(`User: ${profile.login} - ${profile.email}`);
-  });
+```json
+{
+  "status": "ok",
+  "total": 1,
+  "rows": [
+    {
+      "token": "550e8400-e29b-41d4-a716-446655440000",
+      "profile": {
+        "login": "john",
+        "email": "john@example.com"
+      },
+      "version": 1,
+      "grouproles": []
+    }
+  ]
 }
 ```
 
-### Python Example (Using Official SDK)
+When nothing matches, `status` is still `ok` and `total` is `0`.
+
+### JavaScript/TypeScript
+
+Install the [JavaScript client](https://github.com/securitybunker/databunkerpro-js) with `npm install databunkerpro-js`.
+
+```javascript
+import DatabunkerproAPI from "databunkerpro-js";
+
+const client = new DatabunkerproAPI(
+  "https://your-databunker-instance",
+  "YOUR_ACCESS_TOKEN"
+);
+
+async function findUsers(identity) {
+  const unlock = await client.bulkListUnlock();
+  const result = await client.searchUser(identity, unlock.unlockuuid);
+  if (result.status !== "ok") {
+    throw new Error(`Search failed: ${result.message}`);
+  }
+  return result.rows || [];
+}
+
+const users = await findUsers("jhon@example.com");
+users.forEach((user) => console.log(user.token, user.profile.email));
+```
+
+### Python
+
+Install the [Python client](https://github.com/securitybunker/databunkerpro-python) with `pip install databunkerpro`.
 
 ```python
 from databunkerpro import DatabunkerproAPI
 
-# Initialize the client
 api = DatabunkerproAPI(
     base_url="https://your-databunker-instance",
     x_bunker_token="YOUR_ACCESS_TOKEN",
-    x_bunker_tenant="your-tenant-name"  # Optional for multi-tenant setups
+    x_bunker_tenant="your-tenant-name",  # optional, for multi-tenant setups
 )
 
-# Step 1: Create bulk list unlock
-unlock_response = api.bulk_list_unlock()
-unlock_uuid = unlock_response["unlockuuid"]
+def find_users(identity):
+    unlock = api.bulk_list_unlock()
+    result = api.search_user(identity, unlock["unlockuuid"])
+    if result["status"] != "ok":
+        raise Exception(f"Search failed: {result.get('message')}")
+    return result.get("rows") or []
 
-# Step 2: Perform fuzzy search
-search_response = api.user_search(
-    mode="login",
-    identity="user0",
-    unlockuuid=unlock_uuid
-)
-
-if search_response["status"] == "ok":
-    users = search_response["rows"]
-    print(f"Found {len(users)} matching users")
-
-    for user in users:
-        profile = user["profile"]
-        print(f"User: {profile['login']} - {profile['email']}")
+for user in find_users("jhon@example.com"):
+    print(user["token"], user["profile"].get("email"))
 ```
 
-## Real-World Use Cases
+## Security
 
-### 1. **Customer Support**
-
-When customers contact support with partial or misspelled information, fuzzy search helps quickly locate their accounts:
-
-### 2. **User Administration**
-
-Administrators can find users even with incomplete information:
-
-### 3. **Data Migration**
-
-During system migrations, fuzzy search helps match records with slight variations:
-
-## Security Considerations
-
-### Access Control
-
-Fuzzy search respects Databunker Pro's Conditional Role-Based Access Control (CRBAC):
-
-- **Policy Enforcement**: Search results are filtered based on user permissions
-- **Audit Logging**: All search operations are logged for compliance
-- **Data Minimization**: Only authorized fields are returned in results
-
-### Privacy Protection
-
-- **Encrypted Storage**: All user data remains encrypted during search operations
-- **Secure Transmission**: Search requests use HTTPS encryption
-- **Access Logging**: Complete audit trail of all search activities
-
-## Error Handling
-
-### Common Error Scenarios
-
-```javascript
-try {
-  const searchResponse = await api.makeRequest("UserSearch", {
-    mode: "login",
-    identity: "nonexistent",
-    unlockuuid: unlockUUID,
-  });
-
-  if (searchResponse.status === "error") {
-    console.log("Search failed:", searchResponse.message);
-  } else if (searchResponse.rows.length === 0) {
-    console.log("No matching users found");
-  }
-} catch (error) {
-  console.error("Search request failed:", error);
-}
-```
-
-## Official JavaScript/TypeScript SDK
-
-For JavaScript and TypeScript developers, we provide an official SDK that simplifies integration with Databunker Pro's fuzzy search capabilities.
-
-### Installation
-
-```bash
-npm install databunkerpro-js
-```
-
-### SDK Features
-
-The [Databunker Pro JavaScript client](https://github.com/securitybunker/databunkerpro-js) provides:
-
-- **TypeScript support** with full type definitions
-- **ES Modules and CommonJS** compatibility
-- **Comprehensive API coverage** for all Databunker Pro features
-- **Built-in error handling** and validation
-- **User Management** (create, read, update, delete)
-- **Token Management**
-- **Fuzzy Search capabilities**
-- **System Operations**
-
-### Advanced JavaScript/TypeScript Example
-
-```typescript
-import DatabunkerproAPI from "databunkerpro-js";
-
-class UserSearchService {
-  private client: DatabunkerproAPI;
-  private unlockUUID?: string;
-
-  constructor(baseUrl: string, token: string) {
-    this.client = new DatabunkerproAPI(baseUrl, token);
-  }
-
-  private async ensureUnlock(): Promise<string> {
-    if (!this.unlockUUID) {
-      const response = await this.client.bulkListUnlock();
-      this.unlockUUID = response.unlockuuid;
-    }
-    return this.unlockUUID;
-  }
-
-  async searchUsers(mode: string, identity: string) {
-    const unlockUUID = await this.ensureUnlock();
-
-    const response = await this.client.userSearch({
-      mode,
-      identity,
-      unlockuuid: unlockUUID,
-    });
-
-    if (response.status !== "ok") {
-      throw new Error(`Search failed: ${response.message || "Unknown error"}`);
-    }
-
-    return response.rows;
-  }
-
-  async findUserByEmail(email: string) {
-    return this.searchUsers("email", email);
-  }
-
-  async findUserByLogin(login: string) {
-    return this.searchUsers("login", login);
-  }
-
-  async findUserByPhone(phone: string) {
-    return this.searchUsers("phone", phone);
-  }
-}
-
-// Usage example
-const searchService = new UserSearchService(
-  "https://your-databunker-instance.com",
-  "your-token"
-);
-
-// Search for users with error handling
-try {
-  const users = await searchService.findUserByLogin("john");
-  console.log(`Found ${users.length} matching users`);
-
-  users.forEach((user) => {
-    const profile = user.profile;
-    console.log(`Found: ${profile.login} - ${profile.email}`);
-  });
-} catch (error) {
-  console.error("Search failed:", error.message);
-}
-```
-
-## Official Python SDK
-
-For Python developers, we provide an official SDK that simplifies integration with Databunker Pro's fuzzy search capabilities.
-
-### Installation
-
-```bash
-pip install databunkerpro
-```
-
-Or install directly from GitHub:
-
-```bash
-pip install git+https://github.com/securitybunker/databunkerpro-python.git
-```
-
-### SDK Features
-
-The [Databunker Pro Python client](https://github.com/securitybunker/databunkerpro-python) provides:
-
-- **Type hints and comprehensive documentation**
-- **Error handling and validation**
-- **User Management** (create, read, update, delete)
-- **Token Management**
-- **Fuzzy Search capabilities**
-- **System Statistics**
-
-### Advanced Python Example
-
-```python
-from databunkerpro import DatabunkerproAPI
-from typing import List, Dict, Optional
-
-class UserSearchService:
-    def __init__(self, base_url: str, token: str, tenant: Optional[str] = None):
-        self.api = DatabunkerproAPI(
-            base_url=base_url,
-            x_bunker_token=token,
-            x_bunker_tenant=tenant
-        )
-        self._unlock_uuid: Optional[str] = None
-
-    def _ensure_unlock(self) -> str:
-        """Ensure we have a valid unlock UUID"""
-        if not self._unlock_uuid:
-            response = self.api.bulk_list_unlock()
-            self._unlock_uuid = response["unlockuuid"]
-        return self._unlock_uuid
-
-    def search_users(self, mode: str, identity: str) -> List[Dict]:
-        """Search for users using fuzzy matching"""
-        unlock_uuid = self._ensure_unlock()
-
-        response = self.api.user_search(
-            mode=mode,
-            identity=identity,
-            unlockuuid=unlock_uuid
-        )
-
-        if response["status"] == "ok":
-            return response["rows"]
-        else:
-            raise Exception(f"Search failed: {response.get('message', 'Unknown error')}")
-
-    def find_user_by_email(self, email: str) -> List[Dict]:
-        """Find users by email with fuzzy matching"""
-        return self.search_users("email", email)
-
-    def find_user_by_login(self, login: str) -> List[Dict]:
-        """Find users by login with fuzzy matching"""
-        return self.search_users("login", login)
-
-# Usage example
-search_service = UserSearchService(
-    base_url="https://your-databunker-instance",
-    token="YOUR_ACCESS_TOKEN",
-    tenant="your-tenant-name"
-)
-
-# Search for users
-users = search_service.find_user_by_login("john")
-for user in users:
-    profile = user["profile"]
-    print(f"Found: {profile['login']} - {profile['email']}")
-```
-
-## Integration Examples
-
-The JavaScript/TypeScript examples above can be easily adapted for any frontend framework (React, Vue, Angular) or backend environment (Node.js, Deno, Bun). The core API integration pattern remains the same across all environments.
+- **Unlock required:** a search without a valid unlock UUID is refused with `403`.
+- **Access policies apply:** a role limited to certain groups finds only users in those groups, and fields it may not read come back [masked](/pro/administration/access-control#field-level-masking-in-responses).
+- **Audited:** searches are written to the audit trail.
+- **Can return the wrong person:** a variant can match another user, for example `user1` when you search for `user0`. Have the operator confirm the user before acting on the record.
 
 ## Performance
 
-Fuzzy search is **not covered by the published [benchmarks](/pro/get-started/performance)**, which measure the exact-match write and detokenisation paths only. Unlike a lookup by token or email — a hashed-index point read at ~14 ms — approximate matching cannot use those indexes, so cost grows with the number of records examined. Restrict it to administrative interfaces and measure it against your own data before putting it on a user-facing path.
+A search is one set of indexed lookups per field, so it does not scan or decrypt the whole vault. It still costs more than an exact lookup, because every variant is hashed and looked up, and longer emails produce more variants.
+
+Fuzzy search is **not covered by the published [benchmarks](/pro/get-started/performance)**. Keep it to support and admin tools, and measure it with your own data before using it more widely. When you know the exact value, use `UserGet`.
 
 ## Next steps
 
-- [Partial search](/pro/concepts/partial-search) — prefix and substring matching on indexed fields
+- [Partial search](/pro/concepts/partial-search) — list users by a name or another attribute
 - [Access control](/pro/administration/access-control) — restrict who may run a search and which fields come back
-- [Bulk export controls](/pro/concepts/select-security) — why enumeration is default-deny
+- [Bulk export controls](/pro/concepts/select-security) — why bulk access is denied by default
 - [SDKs](/pro/developer-tools/overview) — JavaScript and Python clients
