@@ -6169,6 +6169,10 @@ components:
           type: object
           description: The request_metadata sent with the request. Left out when users read their own events
           example: { "agent_id": "A", "purpose": "fraud-investigation" }
+        limitations:
+          type: string
+          description: What the caller's policy limited the call to, as a JSON string. Empty for unrestricted calls. Left out when users read their own events
+          example: "{\"group\":[\"hr\"],\"profile\":[\"login\",\"name\"]}"
         tenantid:
           type: integer
           description: Tenant of the call
